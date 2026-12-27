@@ -19,7 +19,7 @@ Choose a PyTorch build for your CPU/CUDA environment and install the base depend
 python -m pip install -r requirements.txt
 ```
 
-From this checkout, install the local candidate in a dedicated Python 3.11+
+From this checkout, install FLARE in a dedicated Python 3.11+
 environment (the legacy paths `main`, `model` and `utils` are top-level modules):
 
 ```bash
