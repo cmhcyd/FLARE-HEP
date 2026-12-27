@@ -1,7 +1,13 @@
-# Project_DeepLPA
+# FLARE
 
-An open-source software toolkit designed for event-level deep learning analysis
-of high-energy physics data stored in the ROOT format.
+![FLARE: Deep learning for particle physics with ROOT](assets/flare-banner.png)
+
+**Framework for deep Learning and Analysis with ROOT in high-Energy physics**
+
+Train on ROOT candidates, compare classifiers and cuts at fixed signal retention,
+and check how selection changes the acceptance across a physics distribution.
+FLARE was previously called DeepLPA. See [migration](docs/MIGRATION.md),
+[version history](CHANGELOG.md) and [citation](CITATION.cff).
 
 ## Installation
 
@@ -13,6 +19,17 @@ Choose a PyTorch build for your CPU/CUDA environment and install the base depend
 python -m pip install -r requirements.txt
 ```
 
+From this checkout, install the local candidate in a dedicated Python 3.11+
+environment (the legacy paths `main`, `model` and `utils` are top-level modules):
+
+```bash
+python -m pip install -e .
+flare-hep --help
+```
+
+`flare-hep` runs the same CLI as `python main.py`. The unrelated PyPI package
+`flare` is not this framework.
+
 For Optuna search, pruning, interactive plots, and journal-file persistence:
 
 ```bash
@@ -22,6 +39,11 @@ python -m pip install -r requirements-hpo.txt
 Uproot reads/writes ROOT files without requiring a C++ ROOT installation.
 The writer explicitly produces TTrees, including when using Uproot 5.7+.
 Models and losses are selected by their Python class paths and JSON arguments.
+
+## Quick start
+
+From the project root, run `python examples/supervised_wp_cpu_demo.py` to train
+on synthetic inputs, or use the standalone evaluator below for existing scores.
 
 ## Standalone physics evaluation
 
@@ -233,7 +255,7 @@ Run the complete synthetic example, optionally retaining its new output director
 
 ```bash
 OMP_NUM_THREADS=1 MPLBACKEND=Agg python examples/reporting_cpu_demo.py
-OMP_NUM_THREADS=1 MPLBACKEND=Agg python examples/reporting_cpu_demo.py --output /tmp/deeplpa-report-demo
+OMP_NUM_THREADS=1 MPLBACKEND=Agg python examples/reporting_cpu_demo.py --output /tmp/flare-hep-report-demo
 ```
 
 It trains a weighted two-variable scan using a noisy mass proxy and a separate
@@ -308,12 +330,12 @@ Optional grouped splitting can be enabled with `--group_branches runno,evtno`.
 The specified branches must contain scalar integer values that preserve the
 keys without precision loss. Identical composite keys across input files are
 assigned to the same subset; rows are not merged or deleted, and grouping keys
-are not automatically used as features. For classification tasks, DeepLPA performs group-level stratified splitting
+are not automatically used as features. For classification tasks, FLARE performs group-level stratified splitting
 (marking a group positive if any row matches `--pos_class` in binary tasks, or
 using the group's majority class with ties broken by the smallest class index in
 multiclass tasks). If group-level stratification cannot be satisfied for the
 requested `--val_ratio` (for example, when a class has fewer than two distinct
-groups or the validation split cannot hold all classes), DeepLPA logs a `[WARN]`
+groups or the validation split cannot hold all classes), FLARE logs a `[WARN]`
 message and falls back to a random group split while still preserving strict
 cross-file group isolation (never falling back to row-level splitting). Regression
 uses random group splitting. `--val_ratio` is a proportion of distinct groups, not

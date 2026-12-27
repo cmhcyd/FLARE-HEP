@@ -75,5 +75,5 @@ if __name__ == '__main__':
     if args.output:
         run(args.output)
     else:
-        with tempfile.TemporaryDirectory(prefix='deeplpa-report-') as temp:
+        with tempfile.TemporaryDirectory(prefix='flare-hep-report-') as temp:
             run(Path(temp) / 'demo')

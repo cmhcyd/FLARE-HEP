@@ -39,7 +39,7 @@ def import_class(class_path: str):
     return getattr(module, class_name)
 
 def parse_args():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="FLARE: deep learning for particle physics analysis with ROOT")
     # Data and tree
     parser.add_argument("--data_dir", type=str, required=True, help="Directory containing train/test subdirectories")
     parser.add_argument("--tree_name", type=str, default="Tree1", help="ROOT tree name, default Tree1")

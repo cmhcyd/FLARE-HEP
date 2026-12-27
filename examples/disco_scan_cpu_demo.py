@@ -11,7 +11,7 @@ from utils.disco_scan import run_scan
 
 
 def run():
-    with tempfile.TemporaryDirectory(prefix='deeplpa-scan-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='flare-hep-scan-') as tmp:
         base = Path(tmp)
         rng = np.random.default_rng(43)
         for role, offset in [('train', 0), ('validation', 1000)]:

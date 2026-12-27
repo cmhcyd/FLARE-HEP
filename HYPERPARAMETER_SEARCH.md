@@ -59,7 +59,7 @@ default and can be enabled independently:
 | `--hpo_pruner none\|median` | `none` | Enable or disable Optuna median pruning |
 | `--hpo_prune_warmup_epochs N` | `5` | Protect the first N epochs from pruning |
 | `--hpo_storage [PATH]` | off | Save an Optuna journal text file; no path uses `<ckpt>.hpo.study.log` |
-| `--hpo_study_name NAME` | `deeplpa` | Name of the study in the journal file |
+| `--hpo_study_name NAME` | `deeplpa` | Historical default retained for journal compatibility |
 | `--hpo_resume` | off | Continue an existing named study |
 | `--hpo_visualize` | off | Export interactive HTML figures after search |
 | `--hpo_plot_dir PATH` | `<ckpt>.hpo_plots` | Output directory; requires `--hpo_visualize` |
@@ -75,7 +75,7 @@ Example options to append to your training command:
 ```bash
 --hpo --hpo_method optuna --hpo_trials 30 --hpo_startup_trials 5 \
 --hpo_pruner median --hpo_prune_warmup_epochs 5 \
---ckpt outputs/best.pt --hpo_storage --hpo_study_name deeplpa_auc \
+--ckpt outputs/best.pt --hpo_storage --hpo_study_name flare_hep_auc \
 --hpo_visualize
 ```
 

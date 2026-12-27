@@ -17,7 +17,7 @@ from utils.group_split import split_event_groups
 
 
 def run():
-    with tempfile.TemporaryDirectory(prefix="deeplpa-supervised-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="flare-hep-supervised-") as tmp:
         base = Path(tmp)
         train_dir = base / "training" / "train"
         infer_dir = base / "independent" / "infer"
