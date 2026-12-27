@@ -59,7 +59,12 @@ The evaluator never joins independent files by row number.
 
 ## Physics conventions
 
-`signal_efficiency` takes the highest threshold attaining `target`;
+`signal_efficiency` takes the highest threshold attaining `target`.
+For this objective, `signal_efficiency_strict` reports the development fraction
+with score > threshold. The existing `signal_efficiency` uses >=. A target
+strictly between them cannot be attained exactly by a deterministic score cut
+on this sample. These two fractions are not a confidence interval.
+
 `background_rejection` maximizes signal efficiency subject to the minimum
 rejection `target`. Both use fractions in [0,1]. Other scan objectives are
 `s_over_sqrt_sb`, `s_over_sqrt_b`, `punzi` (add `a`), `asimov` and `asimov_sys`

@@ -26,6 +26,12 @@ class WorkingPointsTest(unittest.TestCase):
         self.assertEqual(result['threshold'], 2.)
         json.dumps(result, allow_nan=False)
 
+    def test_strict_efficiency_at_tied_cut(self):
+        for target, expected in [(0., (0., 0.)), (.65, (.4, .9)), (1., (.9, 1.))]:
+            point = scan_working_points([True, True, True, True, False], [3., 2., 2., 1., 2.],
+                                        [4., 2., 3., 1., 1.], {'objective':'signal_efficiency', 'target':target})
+            self.assertEqual((point['signal_efficiency_strict'], point['signal_efficiency']), expected)
+
     def test_fixed_and_empty(self):
         self.assertEqual(self.scan({'objective': 'fixed', 'threshold': 3.})['signal_efficiency'], 1 / 3)
         self.assertEqual(self.scan({'objective': 'fixed', 'threshold': 100.})['signal_efficiency'], 0.)

@@ -174,10 +174,13 @@ def scan_working_points(signal, scores, weights, spec, *, expected_yields=None, 
             boundary = -weighted_threshold(-scores[~signal], weights[~signal], target) if target else -np.inf
             cut = scores[signal & (weights > 0) & (scores > boundary)].min(initial=empty)
         index = int(np.searchsorted(-thresholds, -cut))
-    return {"threshold": threshold if objective == "fixed" else float(thresholds[index]),
+    point = {"threshold": threshold if objective == "fixed" else float(thresholds[index]),
             "objective": objective, "signal_efficiency": float(se[index]),
             "background_efficiency": float(be[index]),
             "value": values[index], "background_neff": float(support[index]),
             "scan": {"threshold": thresholds.tolist(), "signal_efficiency": [float(x) for x in se],
                      "background_efficiency": [float(x) for x in be], "value": values,
-                     "background_neff": support.tolist()}}
+                      "background_neff": support.tolist()}}
+    if objective == 'signal_efficiency':
+        point['signal_efficiency_strict'] = float(se[max(0, index-1)])
+    return point
