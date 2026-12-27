@@ -188,6 +188,7 @@ def _read(cfg):
     files, roles, entries, file_ids = [], [], [], []
     fingerprints = []
     seen = set()
+    by_digest = {}
     for role in ('train', 'validation', 'test', 'calibrate'):
         paths = cfg.get('working_point', {}).get('files', []) if role == 'calibrate' else cfg['data'][role]
         for name in paths:
@@ -196,10 +197,15 @@ def _read(cfg):
             identity = stat.st_dev, stat.st_ino
             if identity in seen: raise ValueError('duplicate or overlapping input files')
             seen.add(identity)
-            fingerprints.append(dict(role=role, path=str(path), sha256=_sha256(path)))
+            digest = _sha256(path)
+            if digest in by_digest:
+                raise ValueError(f'duplicate input content: {by_digest[digest]} and {role}: {path}')
+            by_digest[digest] = f'{role}: {path}'
             with uproot.open(path) as f:
                 tree = f[cfg['tree_name']]
                 n = tree.num_entries
+                fingerprints.append(dict(role=role, path=str(path), sha256=digest,
+                                         tree=tree.object_path, entries=n))
                 required = keys.copy()
                 required.update(by_role.get(role, ()))
                 if role == 'train': required.update(protected | train_keys)
@@ -283,6 +289,8 @@ def _partition(cfg, cols, pool, initial, run, fingerprints, *, split=True):
         return [dict(role=k[0], values=list(k[1:]), count=v) for k,v in sorted(counts.items())]
     report = dict(fields=fields, before=cross(initial), after=cross(roles), unknown_count=int((roles=='unknown').sum()))
     report['scope'] = 'data.train'
+    report['constant_group_keys'] = [k for k in cfg['group_by']
+                                     if len(y) and np.all(cols[k] == cols[k][0])]
     violations = [int(((roles[source] == 'train') & evaluate_selection(rule, pool)).sum()) for rule in audit['forbid']]
     report['forbid_counts'] = violations
     (run/'audit.json').write_text(json.dumps(report, indent=2))

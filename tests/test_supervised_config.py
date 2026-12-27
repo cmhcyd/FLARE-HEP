@@ -129,12 +129,26 @@ class TrainingTests(unittest.TestCase):
         self.cfg['data']['test'] = [self.write('other',self.fields)]
         with self.assertRaisesRegex(ValueError,'overlap'): train_supervised(self.cfg)
 
+    def test_renamed_copy_without_event_keys(self):
+        copy = self.base/'renamed.root'
+        copy.write_bytes((self.base/'train.root').read_bytes())
+        self.cfg['group_by'] = []
+        self.cfg['data']['validation'] = [str(copy)]
+        with self.assertRaisesRegex(ValueError, 'duplicate input content: train: .*validation: .*renamed.root'):
+            train_supervised(self.cfg)
+
     def test_default_model_group_split(self):
         for key in ('model_class','model_args','loss_class','loss_args','disco','selection','audit'):
             del self.cfg[key]
+        self.fields['run'] = np.zeros(160, dtype=int)
+        self.cfg['group_by'] = ['run', 'event']
+        self.write('train', self.fields)
         self.cfg['data']['train'].append(self.write('copy',self.fields))
         self.cfg['pos_class'] = 0
         train_supervised(self.cfg)
+        self.assertEqual(json.loads((self.run/'audit.json').read_text())['constant_group_keys'], ['run'])
+        inputs = json.loads((self.run/'manifest.json').read_text())['input_fingerprints']
+        self.assertEqual([(i['tree'], i['entries']) for i in inputs], [('/Events;1', 160)] * 2)
         with np.load(self.run/'splits.npz') as split:
             np.testing.assert_array_equal(split['role'][:160],split['role'][160:])
         with np.load(self.run/'predictions.npz') as scores:

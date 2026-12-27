@@ -1,5 +1,12 @@
 # Release history
 
+## FLARE 0.9.1rc2
+
+- Supervised training rejects byte-identical input files, including renamed
+  copies. Input fingerprints include the ROOT tree cycle and entry count.
+  `constant_group_keys` in the audit lists event key columns constant across
+  all input rows. Neither check proves generator-level independence.
+
 ## FLARE 0.9.1rc1
 
 - `model.CE.CE()` keeps its scalar mean. Explicit `reduction='none'` now

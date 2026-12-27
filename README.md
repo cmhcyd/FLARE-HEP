@@ -93,6 +93,11 @@ python -m utils.supervised --run_dir run --files new.root --output scored.root
   Supply `data.validation` or use a random holdout of distinct groups. Only
   `selection.common` filters all labeled inputs. Other selection and audit rules
   apply to `data.train` before splitting, not to independent reference or test files.
+- Supervised runs reject byte-identical ROOT inputs even under different names.
+  `manifest.json` records each input's resolved tree path, cycle and entry count.
+  `audit.json` lists `constant_group_keys` across all input rows before selection.
+  A constant run number cannot distinguish events across runs. Use a stable
+  production identifier when event numbers repeat; check MC seeds separately.
 - `disco.subset` selects a class, a pooled list of classes, `each` or `all`.
   The joint penalty uses squared distance correlation. Choose its strength on
   development data and check each protected distribution separately.
