@@ -53,6 +53,29 @@ class EventWeights(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unreduced'):
             classification_loss(torch.nn.CrossEntropyLoss(), logits, labels, torch.ones(3))
 
+    def test_legacy_losses_and_weighted_gradients(self):
+        from model.CE import CE
+        from model.FocalLoss import FocalLoss as Legacy
+        from model.focalloss import FocalLoss
+
+        x = torch.tensor([[1., 2.], [2., 3.], [7., -1.]], requires_grad=True)
+        y = torch.tensor([1, 0, 1])
+        w = torch.tensor([2., 0., 1.])
+        ce = torch.nn.functional.cross_entropy(x, y, reduction='none')
+        focal = ce * torch.tensor([.2, .8, .2]) * (1 - (-ce).exp().clamp(.01, .99))
+        for cls, args, kwargs, expected in [
+            (CE, (), {}, ce), (Legacy, (.2, 1., 1, .01), {}, focal),
+            (FocalLoss, (1, .2, 1.), {'clamp': .01}, focal),
+        ]:
+            with self.subTest(loss=cls):
+                torch.testing.assert_close(cls(*args, **kwargs)(x, y), expected.mean())
+                torch.testing.assert_close(cls(*args, **kwargs, reduction='sum')(x, y), expected.sum())
+                actual = classification_loss(cls(*args, **kwargs, reduction='none'), x, y, w)
+                ref = (expected * w).mean()
+                torch.testing.assert_close(actual, ref)
+                torch.testing.assert_close(torch.autograd.grad(actual, x)[0],
+                                           torch.autograd.grad(ref, x, retain_graph=True)[0])
+
     def test_normalization_preserves_exact_rank(self):
         cols = {'w': np.array([1., 1., 7., 3.])}
         roles = np.array(['train', 'train', 'validation', 'validation'])

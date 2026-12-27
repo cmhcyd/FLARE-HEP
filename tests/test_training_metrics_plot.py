@@ -26,10 +26,12 @@ class TrainingMetricsPlotTests(unittest.TestCase):
     def test_short_and_nan_with_legacy_arguments(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.plot(tmp)
-            plot_training_metrics([1], [np.nan], [np.nan], [], [], [], [], tmp)
-            self.assertGreater((Path(tmp) / 'training_metrics.pdf').stat().st_size, 0)
+            short = Path(tmp) / 'short'
+            short.mkdir()
+            plot_training_metrics([1], [np.nan], [np.nan], [], [], [], [], str(short))
+            self.assertGreater((short / 'training_metrics.pdf').stat().st_size, 0)
             for n in (1, 2, 140):
-                with self.subTest(epochs=n), patch('utils.plot.plt.close') as close:
+                with self.subTest(epochs=n), patch('matplotlib.figure.Figure.savefig'), patch('utils.plot.plt.close') as close:
                     values = np.linspace(0, 1, n)
                     plot_training_metrics(values, values, values, values, values, values, values, tmp, best_epoch=1)
                     fig = close.call_args.args[0]

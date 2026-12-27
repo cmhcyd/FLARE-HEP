@@ -11,8 +11,11 @@ class FocalLoss(nn.Module):
         gamma (float): Focusing parameter, default 2.0.
         reduction (str): 'mean', 'sum', or 'none'.
     """
-    def __init__(self, signal_class=0, alpha=0.5, gamma=2.0, reduction='mean'):
+    def __init__(self, signal_class=0, alpha=0.5, gamma=2.0, reduction='mean', *, clamp=1e-6):
         super().__init__()
+        if reduction not in ('mean', 'sum', 'none'):
+            raise ValueError('reduction must be mean, sum or none')
+        self.clamp = clamp
         self.signal_class = signal_class
         self.alpha = alpha
         self.gamma = gamma
@@ -25,7 +28,7 @@ class FocalLoss(nn.Module):
             targets: class labels of shape (N,)
         """
         ce_loss = F.cross_entropy(inputs, targets, reduction='none')
-        pt = torch.exp(-ce_loss).clamp(min=1e-6, max=1-1e-6)
+        pt = torch.exp(-ce_loss).clamp(min=self.clamp, max=1-self.clamp)
 
         alpha_factor = torch.where(targets == self.signal_class,
                                     self.alpha,
