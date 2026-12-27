@@ -2,7 +2,7 @@ name: CPU regression
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'flare-v*']
   pull_request:
   workflow_dispatch:
 

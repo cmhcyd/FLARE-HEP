@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "Cite the version used in your analysis. The original benchmark used DeepLPA v0.8.0."
 title: "FLARE: Framework for deep Learning and Analysis with ROOT in high-Energy physics"
 type: software
-version: "0.9.1rc3"
+version: "0.9.1"
 repository-code: "https://github.com/cmhcyd/FLARE-HEP"
 authors:
   - family-names: Cai
