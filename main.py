@@ -39,7 +39,16 @@ def import_class(class_path: str):
     return getattr(module, class_name)
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="FLARE: deep learning for particle physics analysis with ROOT")
+    parser = argparse.ArgumentParser(
+        usage='%(prog)s --config TRAIN.json\n       %(prog)s --data_dir DIR [options]',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description='''FLARE: deep learning for particle physics analysis with ROOT
+
+Supervised training: %(prog)s --config TRAIN.json
+Score a ROOT tree:   python -m utils.supervised --run_dir run --files new.root --output scored.root
+Evaluate scores:    python -m utils.evaluate --config EVAL.json
+
+The options below apply to --data_dir, not to JSON training.''')
     # Data and tree
     parser.add_argument("--data_dir", type=str, required=True, help="Directory containing train/test subdirectories")
     parser.add_argument("--tree_name", type=str, default="Tree1", help="ROOT tree name, default Tree1")
@@ -714,14 +723,18 @@ def train_supervised(config):
 
 def main():
     if any(arg.split('=', 1)[0] == '--config' for arg in sys.argv[1:]):
-        parser = argparse.ArgumentParser(allow_abbrev=False)
-        parser.add_argument('--config', required=True, action='append')
+        parser = argparse.ArgumentParser(allow_abbrev=False, description='Train a supervised model from JSON.')
+        parser.add_argument('--config', required=True, action='append', metavar='TRAIN.json',
+                            help='Relative input and output paths use the current working directory.')
         paths = parser.parse_args().config
         if len(paths) != 1:
             parser.error('provide exactly one --config')
-        print(json.dumps(train_supervised(json.loads(Path(paths[0]).read_text())), indent=2))
+        try:
+            config = json.loads(Path(paths[0]).read_text(encoding='utf-8'))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            parser.error(f'{paths[0]}: {exc}')
+        print(json.dumps(train_supervised(config), indent=2))
         return
-    print("DEBUG:0")
     args = parse_args()
     if args.train_auc_max_samples < 0:
         raise ValueError("--train_auc_max_samples must be non-negative")
@@ -730,17 +743,14 @@ def main():
     if args.task == "regression" and not args.hpo and args.early_stop_metric != "loss":
         raise ValueError("Regression early stopping requires --early_stop_metric loss")
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
-    print("DEBUG:1")
     
     # Dynamically load loss
     loss_class = import_class(args.loss_class)
     loss_args = json.loads(args.loss_args)
     criterion = loss_class(**loss_args)
     print(f"Loaded loss: {args.loss_class} with args: {loss_args}")
-    print("DEBUG:2")
 
     train_dataset, train_full_loader_for_save, test_dataset, train_loader, val_loader, test_loader, _, _ = get_datasets_and_loaders(args)
-    print("DEBUG:3")
 
     if args.analyze_feature_separability:
         ref_dataset = train_dataset if train_dataset is not None else test_dataset
@@ -818,7 +828,6 @@ def main():
                     except Exception:
                         pass
                 break
-    print("DEBUG:4")
 
     if args.mode == "infer":
         model.load_state_dict(torch.load(args.ckpt, map_location=device))

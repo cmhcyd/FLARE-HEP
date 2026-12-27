@@ -11,16 +11,8 @@ FLARE was previously called DeepLPA. See [migration](docs/MIGRATION.md),
 
 ## Installation
 
-Use Python 3.11 or newer for the JSON workflows below (their file fingerprints
-use `hashlib.file_digest`). The original training CLI supports Python 3.9+.
-Choose a PyTorch build for your CPU/CUDA environment and install the base dependencies:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-From this checkout, install FLARE in a dedicated Python 3.11+
-environment (the legacy paths `main`, `model` and `utils` are top-level modules):
+Use a dedicated Python 3.11+ environment and a PyTorch build for your CPU or GPU.
+From the checkout, install FLARE and its base dependencies in one step:
 
 ```bash
 python -m pip install -e .
@@ -42,19 +34,24 @@ Models and losses are selected by their Python class paths and JSON arguments.
 
 ## Quick start
 
-From the project root, run `python examples/supervised_wp_cpu_demo.py` to train
-on synthetic inputs, or use the standalone evaluator below for existing scores.
+From the project root, run either CPU example in a new directory. Both create
+synthetic ROOT files and a reusable `config.json`.
+
+| Goal | Command | Inspect first |
+|---|---|---|
+| Train and replay a classifier | `python examples/supervised_wp_cpu_demo.py --workdir demo-train` | `demo-train/run/manifest.json`, `demo-train/replay.root` |
+| Compare existing scores and cuts | `python examples/evaluate_cpu_demo.py demo-evaluation` | `demo-evaluation/results/cutflow.csv` |
+
+For your own files, edit a copy of the generated configuration and choose a new
+`run_dir`. Relative paths resolve from the directory where you run the command,
+not from the JSON file's directory. The examples are in the checkout, not the wheel.
 
 ## Standalone physics evaluation
 
 Compare precomputed ROOT scores with traditional cuts without a checkpoint,
 training directory or PyTorch. Use Python 3.11+ with NumPy, Uproot,
 scikit-learn and Matplotlib. The demo generates separate development and
-evaluation trees, locks two thresholds and writes a complete report:
-
-```bash
-python examples/evaluate_cpu_demo.py demo-evaluation
-```
+evaluation trees, locks two thresholds and writes a complete report.
 
 For your own data, use `python -m utils.evaluate --config evaluation.json`.
 Run `python examples/dalitz_probe_demo.py demo-dalitz` to detect a joint
@@ -65,12 +62,7 @@ operating points and statistical conventions.
 
 ## Supervised and CWoLa workflows
 
-Run either CPU demo from the project root without supplying data:
-
-```bash
-python examples/supervised_wp_cpu_demo.py
-python examples/cwola_cpu_demo.py
-```
+For mixed samples, run `python examples/cwola_cpu_demo.py` from the project root.
 
 Run `python examples/supervised_wp_cpu_demo.py --weighted --physics --workdir demo-physics`
 to combine supervised classification, DisCo and a registered physics objective.
@@ -85,7 +77,7 @@ the examples. Use a new run directory and trusted configs and model artifacts.
 or [ensembles, working points and weighted diagnostics](examples/supervised_wp.example.json).
 
 ```bash
-python main.py --config examples/supervised_wp.example.json
+flare-hep --config examples/supervised_wp.example.json
 python -m utils.supervised --run_dir run --files new.root --output scored.root
 ```
 

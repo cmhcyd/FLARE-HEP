@@ -1,5 +1,10 @@
 # Release history
 
+## FLARE 0.9.1rc3
+
+- Show JSON training, ROOT inference and standalone evaluation in CLI help.
+- Report unreadable or malformed training JSON without a Python traceback.
+
 ## FLARE 0.9.1rc2
 
 - Supervised training rejects byte-identical input files, including renamed
