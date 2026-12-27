@@ -6,9 +6,14 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from utils import physics_diagnostics as metrics
-from utils.expressions import evaluate_selection
-from utils.decorrelation import ConditionalQuantileCalibrator, compare_decorrelation_runs
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.utils import physics_diagnostics as metrics
+    from flare_hep.utils.expressions import evaluate_selection
+    from flare_hep.utils.decorrelation import ConditionalQuantileCalibrator, compare_decorrelation_runs
+else:
+    from utils import physics_diagnostics as metrics
+    from utils.expressions import evaluate_selection
+    from utils.decorrelation import ConditionalQuantileCalibrator, compare_decorrelation_runs
 from .runner import _protected
 from .config import validate_cwola_config
 from .runner import _model, _normalize, _score, _logits, _ensemble, train_cwola, _training_data, _array_digest

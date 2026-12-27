@@ -731,7 +731,10 @@ def verify_supervised_run(run_dir, *, artifacts_only=False):
 
 
 def predict_supervised_members(run_dir, columns, device='cpu'):
-    from main import import_class
+    if __package__ and __package__.startswith("flare_hep"):
+        from flare_hep.main import import_class
+    else:
+        from main import import_class
     run = Path(run_dir)
     manifest = verify_supervised_run(run, artifacts_only=True)
     cfg = manifest['config']

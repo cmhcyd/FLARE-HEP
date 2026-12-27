@@ -2,7 +2,10 @@
 import numpy as np
 import torch
 
-from strategy import build_strategy, validate_strategy_config
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.strategy import build_strategy, validate_strategy_config
+else:
+    from strategy import build_strategy, validate_strategy_config
 from .event_weights import group_ids
 from .preprocessing import valid_values
 

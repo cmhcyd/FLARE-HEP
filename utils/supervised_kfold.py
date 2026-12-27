@@ -23,7 +23,10 @@ def _metrics(labels, scores, selected, pos_class):
 
 def run_grouped_kfold(config, folds=5):
     """Train fold models and save replayable artifacts plus one OOF prediction per eligible row."""
-    from main import import_class, train_one_epoch
+    if __package__ and __package__.startswith("flare_hep"):
+        from flare_hep.main import import_class, train_one_epoch
+    else:
+        from main import import_class, train_one_epoch
 
     cfg = validate_config(config)
     if 'event_weights' in cfg:

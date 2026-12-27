@@ -7,20 +7,32 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 from torch.utils.data import DataLoader, TensorDataset
-from strategy import build_strategy
-from utils.dataset import normalize_features
-from utils.decorrelation import disco_loss, compute_protected_bin_weights, ConditionalQuantileCalibrator
-from utils.group_split import split_event_group_kfold
-from utils.saveroot import save_extra_branches_root
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.strategy import build_strategy
+    from flare_hep.utils.dataset import normalize_features
+    from flare_hep.utils.decorrelation import disco_loss, compute_protected_bin_weights, ConditionalQuantileCalibrator
+    from flare_hep.utils.group_split import split_event_group_kfold
+    from flare_hep.utils.saveroot import save_extra_branches_root
+else:
+    from strategy import build_strategy
+    from utils.dataset import normalize_features
+    from utils.decorrelation import disco_loss, compute_protected_bin_weights, ConditionalQuantileCalibrator
+    from utils.group_split import split_event_group_kfold
+    from utils.saveroot import save_extra_branches_root
 from .config import validate_cwola_config
 from .data import BalancedMixtureBatchSampler, load_data, shuffle_group_labels
-from utils.preprocessing import fit_masked_scaler, apply_masked_scaler
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.utils.preprocessing import fit_masked_scaler, apply_masked_scaler
+else:
+    from utils.preprocessing import fit_masked_scaler, apply_masked_scaler
 
 _DISCLAIMER = 'cwola_score is a mixture discriminant and must not be interpreted as a physical signal probability'
 
 
 def _model(cfg, dimensions):
     module, name = cfg['model']['model_class'].rsplit('.', 1)
+    if __package__.startswith('flare_hep.') and module.startswith('model.'):
+        module = 'flare_hep.' + module
     cls = getattr(importlib.import_module(module), name)
     if not isinstance(cls, type) or not issubclass(cls, torch.nn.Module):
         raise ValueError('expected a torch module class')

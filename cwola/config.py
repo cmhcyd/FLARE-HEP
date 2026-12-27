@@ -2,8 +2,12 @@
 from copy import deepcopy
 import json
 import re
-from utils.expressions import selection_variables, validate_branch_roles
-from utils.preprocessing import derived_dependencies
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.utils.expressions import selection_variables, validate_branch_roles
+    from flare_hep.utils.preprocessing import derived_dependencies
+else:
+    from utils.expressions import selection_variables, validate_branch_roles
+    from utils.preprocessing import derived_dependencies
 
 
 def validate_cwola_config(config):

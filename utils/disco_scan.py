@@ -141,7 +141,10 @@ def run_scan(config):
         raise ValueError('scan inputs changed while reading')
     out = Path(config['run_dir'])
     out.mkdir(parents=True, exist_ok=False)
-    from main import train_supervised
+    if __package__ and __package__.startswith("flare_hep"):
+        from flare_hep.main import train_supervised
+    else:
+        from main import train_supervised
     points, reference = [], None
     for index, strength in enumerate(sorted(lambdas)):
         point_cfg = deepcopy(cfg)

@@ -11,15 +11,26 @@ import matplotlib.pyplot as plt
 import traceback
 import json
 import time
-from utils.utils import _parse_name_list, get_files, build_dataset_kwargs, move_input_to_device, _unwrap_dataset, enable_train_hook, check_model_eval_state, _save_pred_to_outdir
-from utils.plot import plot_training_metrics, plot_roc_and_distribution
-from utils.saveroot import save_split_root, save_merged_root
-from utils.dataset import ParticleDataset, normalize_features, validate_classification_targets
-from utils.analyzeimportance import analyze_feature_importance
-from utils.analyze_correlation import analyze_feature_correlation
-from utils.analyze_correlation_target import analyze_correlation_with_target
-from utils.datacheck import check_data_quality
-from utils.analyze_feature_separability import analyze_feature_separability
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.utils.utils import _parse_name_list, get_files, build_dataset_kwargs, move_input_to_device, _unwrap_dataset, enable_train_hook, check_model_eval_state, _save_pred_to_outdir
+    from flare_hep.utils.plot import plot_training_metrics, plot_roc_and_distribution
+    from flare_hep.utils.saveroot import save_split_root, save_merged_root
+    from flare_hep.utils.dataset import ParticleDataset, normalize_features, validate_classification_targets
+    from flare_hep.utils.analyzeimportance import analyze_feature_importance
+    from flare_hep.utils.analyze_correlation import analyze_feature_correlation
+    from flare_hep.utils.analyze_correlation_target import analyze_correlation_with_target
+    from flare_hep.utils.datacheck import check_data_quality
+    from flare_hep.utils.analyze_feature_separability import analyze_feature_separability
+else:
+    from utils.utils import _parse_name_list, get_files, build_dataset_kwargs, move_input_to_device, _unwrap_dataset, enable_train_hook, check_model_eval_state, _save_pred_to_outdir
+    from utils.plot import plot_training_metrics, plot_roc_and_distribution
+    from utils.saveroot import save_split_root, save_merged_root
+    from utils.dataset import ParticleDataset, normalize_features, validate_classification_targets
+    from utils.analyzeimportance import analyze_feature_importance
+    from utils.analyze_correlation import analyze_feature_correlation
+    from utils.analyze_correlation_target import analyze_correlation_with_target
+    from utils.datacheck import check_data_quality
+    from utils.analyze_feature_separability import analyze_feature_separability
 from captum.attr import IntegratedGradients
 from pathlib import Path
 from scipy.stats import ks_2samp
@@ -27,7 +38,10 @@ from torch.utils.data import DataLoader, Subset
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
 from typing import List, Tuple, Dict, Optional
-from utils.hyperparameter_search import run_hyperparameter_search
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.utils.hyperparameter_search import run_hyperparameter_search
+else:
+    from utils.hyperparameter_search import run_hyperparameter_search
 
 
 _HAS_SKLEARN = True
@@ -35,18 +49,21 @@ _HAS_SKLEARN = True
 def import_class(class_path: str):
     """Import a class from a fully qualified string, e.g. 'model.MLP.MLP'."""
     module_path, class_name = class_path.rsplit('.', 1)
+    if __package__ == 'flare_hep' and module_path.startswith('model.'):
+        module_path = 'flare_hep.' + module_path
     module = __import__(module_path, fromlist=[class_name])
     return getattr(module, class_name)
 
 def parse_args():
+    prefix = 'flare_hep.' if __package__ == 'flare_hep' else ''
     parser = argparse.ArgumentParser(
         usage='%(prog)s --config TRAIN.json\n       %(prog)s --data_dir DIR [options]',
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description='''FLARE: deep learning for particle physics analysis with ROOT
+        description=f'''FLARE: deep learning for particle physics analysis with ROOT
 
 Supervised training: %(prog)s --config TRAIN.json
-Score a ROOT tree:   python -m utils.supervised --run_dir run --files new.root --output scored.root
-Evaluate scores:    python -m utils.evaluate --config EVAL.json
+Score a ROOT tree:   python -m {prefix}utils.supervised --run_dir run --files new.root --output scored.root
+Evaluate scores:    python -m {prefix}utils.evaluate --config EVAL.json
 
 The options below apply to --data_dir, not to JSON training.''')
     # Data and tree
@@ -189,7 +206,10 @@ def get_datasets_and_loaders(args):
                     raise ValueError("--val_ratio must produce non-empty training and validation sets")
             
             if getattr(args, "group_branches", ""):
-                from utils.group_split import split_event_groups
+                if __package__ and __package__.startswith("flare_hep"):
+                    from flare_hep.utils.group_split import split_event_groups
+                else:
+                    from utils.group_split import split_event_groups
                 labels = None
                 if args.task == "classification" and train_dataset.has_target:
                     labels = train_dataset.y.numpy()
@@ -290,7 +310,10 @@ def train_one_epoch(model, loader, optimizer, criterion, device, task, *, penalt
 
     feature_names = None
     try:
-        from utils.utils import _unwrap_dataset
+        if __package__ and __package__.startswith("flare_hep"):
+            from flare_hep.utils.utils import _unwrap_dataset
+        else:
+            from utils.utils import _unwrap_dataset
         ds = _unwrap_dataset(loader.dataset)
         if hasattr(ds, 'get_feature_names'):
             feature_names = ds.get_feature_names()
@@ -390,7 +413,10 @@ def train_one_epoch(model, loader, optimizer, criterion, device, task, *, penalt
                 
             event_weights = batch[-1].to(device) if weighted else None
             if weighted:
-                from utils.event_weights import classification_loss
+                if __package__ and __package__.startswith("flare_hep"):
+                    from flare_hep.utils.event_weights import classification_loss
+                else:
+                    from utils.event_weights import classification_loss
                 loss = classification_loss(criterion, logits, y_ce, event_weights)
             else:
                 loss = criterion(logits, y_ce)
@@ -717,7 +743,10 @@ def make_train_auc_loader(train_loader, max_samples, seed, batch_size, num_worke
 
 
 def train_supervised(config):
-    from utils.supervised import run_classifier
+    if __package__ and __package__.startswith("flare_hep"):
+        from flare_hep.utils.supervised import run_classifier
+    else:
+        from utils.supervised import run_classifier
     return run_classifier(config, train_one_epoch, import_class)
 
 

@@ -3,8 +3,12 @@ import math
 import awkward as ak
 import numpy as np
 import uproot
-from utils.expressions import evaluate_selection, selection_variables
-from utils.preprocessing import derived_dependencies, derive_features, valid_values
+if __package__ and __package__.startswith("flare_hep"):
+    from flare_hep.utils.expressions import evaluate_selection, selection_variables
+    from flare_hep.utils.preprocessing import derived_dependencies, derive_features, valid_values
+else:
+    from utils.expressions import evaluate_selection, selection_variables
+    from utils.preprocessing import derived_dependencies, derive_features, valid_values
 
 
 def load_data(files, config, selection_optional=False, *, metadata=None):

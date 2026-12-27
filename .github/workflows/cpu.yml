@@ -42,6 +42,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           flare-hep --help
-          python -I -c 'import flare_hep, cwola.runner, utils.evaluate, utils.supervised, model.FocalLoss, model.focalloss, strategy; print(flare_hep.__version__)'
+          python -I -c 'from flare_hep import strategy; from flare_hep.cwola import runner; from flare_hep.model import FocalLoss, focalloss'
+          python "$GITHUB_WORKSPACE/tests/check_installed.py" "$RUNNER_TEMP/client"
       - name: Run CPU tests
         run: python -m unittest discover -s tests -v

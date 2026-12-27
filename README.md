@@ -15,12 +15,25 @@ Use a dedicated Python 3.11+ environment and a PyTorch build for your CPU or GPU
 From the checkout, install FLARE and its base dependencies in one step:
 
 ```bash
-python -m pip install -e .
+python -m pip install .
+flare-hep --version
 flare-hep --help
 ```
 
-`flare-hep` runs the same CLI as `python main.py`. The unrelated PyPI package
-`flare` is not this framework.
+Installed builds use the `flare_hep` namespace. From outside the checkout:
+
+```bash
+flare-hep --config train.json
+python -m flare_hep.utils.supervised --run_dir run --files new.root --output scored.root
+python -m flare_hep.utils.evaluate --config evaluation.json
+```
+
+To migrate Python imports, use `from flare_hep.main import train_supervised`
+and `from flare_hep.utils.evaluate import run_evaluation`. The wheel no longer
+installs generic top-level `main`, `model`, `utils`, `strategy` or `cwola`.
+Built-in class names such as `model.MLP.MLP` still work in JSON. Use a distinct
+package name for custom classes. Short `python -m utils...` commands below
+are for the source checkout only. The unrelated PyPI package `flare` is not FLARE.
 
 For Optuna search, pruning, interactive plots, and journal-file persistence:
 

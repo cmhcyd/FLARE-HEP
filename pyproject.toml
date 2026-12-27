@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flare-hep"
-version = "0.9.1"
+version = "1.0.0.dev1"
 description = "FLARE: deep learning for candidate selection and acceptance studies with ROOT"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,10 +21,8 @@ hpo = ["optuna>=4", "plotly"]
 flare-hep = "flare_hep:main"
 
 [tool.setuptools]
-py-modules = ["main", "flare_hep"]
-
-[tool.setuptools.packages.find]
-include = ["model", "model.*", "utils", "utils.*", "strategy", "strategy.*", "cwola", "cwola.*"]
+packages = ["flare_hep", "flare_hep.model", "flare_hep.model.FocalLoss", "flare_hep.utils", "flare_hep.strategy", "flare_hep.cwola"]
+package-dir = {"flare_hep" = ".", "flare_hep.model" = "model", "flare_hep.utils" = "utils", "flare_hep.strategy" = "strategy", "flare_hep.cwola" = "cwola"}
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}
