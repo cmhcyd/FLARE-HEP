@@ -36,8 +36,24 @@ jobs:
       - name: Install CPU dependencies and package
         run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6'
-          python -m pip install '.[hpo]'
+          python -m pip install build
+          python -m build
+          python -m pip install "$(echo dist/*.whl)[hpo]"
           python -m pip check
+      - name: Check source archive and citation version
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+          from pathlib import Path
+          import tarfile
+          v = version('flare-hep')
+          with tarfile.open(f'dist/flare_hep-{v}.tar.gz') as archive:
+              prefix = f'flare_hep-{v}/'
+              for name in ['LICENSE', 'docs/MIGRATION.md', 'tests/check_installed.py', 'examples/supervised_wp.example.json']:
+                  archive.getmember(prefix + name)
+              citation = archive.extractfile(prefix + 'CITATION.cff').read().decode()
+              assert f'version: "{v}"' in citation.splitlines()
+          PY
       - name: Check installed CLI outside the checkout
         working-directory: ${{ runner.temp }}
         run: |

@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=70.1"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "flare-hep"
-version = "1.0.0.dev1"
+version = "1.0.0.dev2"
 description = "FLARE: deep learning for candidate selection and acceptance studies with ROOT"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {file = "LICENSE"}
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 dynamic = ["dependencies"]
 
 [project.urls]
@@ -21,6 +22,7 @@ hpo = ["optuna>=4", "plotly"]
 flare-hep = "flare_hep:main"
 
 [tool.setuptools]
+include-package-data = false
 packages = ["flare_hep", "flare_hep.model", "flare_hep.model.FocalLoss", "flare_hep.utils", "flare_hep.strategy", "flare_hep.cwola"]
 package-dir = {"flare_hep" = ".", "flare_hep.model" = "model", "flare_hep.utils" = "utils", "flare_hep.strategy" = "strategy", "flare_hep.cwola" = "cwola"}
 

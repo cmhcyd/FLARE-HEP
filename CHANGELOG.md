@@ -1,5 +1,14 @@
 # Release history
 
+## FLARE 1.0 development (unreleased)
+
+- The wheel installs only `flare_hep`. See [migration](docs/MIGRATION.md)
+  for changed Python imports and preserved built-in model paths in JSON.
+- `flare-hep --version` identifies the installed distribution. The source
+  distribution includes the examples, documentation and citation metadata.
+- Signal-efficiency scans also report the strict development efficiency to
+  expose score ties. The decision remains inclusive.
+
 ## FLARE 0.9.1
 
 - Run CPU regression and installed-package checks on Python 3.11 and 3.14.
