@@ -1,6 +1,6 @@
 # Upgrading FLARE
 
-## 0.9.1 to 1.0 development
+## 0.9.1 to v1.0.0-beta.1
 
 Install the new wheel in its own environment. Do not run the migration check
 inside an old checkout: its local modules may hide packaging mistakes.

@@ -1,6 +1,6 @@
 # Release history
 
-## FLARE 1.0 development (unreleased)
+## FLARE v1.0.0-beta.1 (Python 1.0.0b1)
 
 - The wheel installs only `flare_hep`. See [migration](docs/MIGRATION.md)
   for changed Python imports and preserved built-in model paths in JSON.
