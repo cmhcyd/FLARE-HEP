@@ -3,8 +3,24 @@ message: "Cite the version used in your analysis. The original benchmark used De
 title: "FLARE: Framework for deep Learning and Analysis with ROOT in high-Energy physics"
 type: software
 version: "1.0.0"
+date-released: "2026-12-28"
+url: "https://github.com/cmhcyd/FLARE-HEP/releases/tag/v1.0.0"
 repository-code: "https://github.com/cmhcyd/FLARE-HEP"
 authors:
   - family-names: Cai
     given-names: Minghang
+    orcid: "https://orcid.org/0009-0004-2953-8629"
+    affiliation: >-
+      School of Physical Science and Technology, Lanzhou University, Lanzhou 730000, China;
+      Lanzhou Center for Theoretical Physics, Key Laboratory of Theoretical Physics of Gansu Province,
+      and Key Laboratory for Quantum Theory and Applications of MoE, Gansu Provincial Research Center
+      for Basic Disciplines of Quantum Physics, Lanzhou University, Lanzhou 730000, China
+  - family-names: Wang
+    given-names: Xiongfei
+    orcid: "https://orcid.org/0000-0001-8612-8045"
+    affiliation: >-
+      School of Physical Science and Technology, Lanzhou University, Lanzhou 730000, China;
+      Lanzhou Center for Theoretical Physics, Key Laboratory of Theoretical Physics of Gansu Province,
+      and Key Laboratory for Quantum Theory and Applications of MoE, Gansu Provincial Research Center
+      for Basic Disciplines of Quantum Physics, Lanzhou University, Lanzhou 730000, China
 license: GPL-3.0-only

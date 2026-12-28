@@ -7,10 +7,22 @@
 Train on ROOT candidates, compare classifiers and cuts at fixed signal retention,
 and check how selection changes the acceptance across a physics distribution.
 FLARE was previously called DeepLPA. See [migration](docs/MIGRATION.md),
-[version history](CHANGELOG.md) and [citation](CITATION.cff).
+[version history](CHANGELOG.md) and [citation](#citation).
 
 **First run:** [Install, train, replay and evaluate on synthetic ROOT files](docs/QUICKSTART.md).
 No experiment software, private files or GPU required.
+
+## Citation
+
+Cite the version used in your analysis. For v1.0.0:
+
+> [Minghang Cai](https://orcid.org/0009-0004-2953-8629) and
+> [Xiongfei Wang](https://orcid.org/0000-0001-8612-8045) (2026).
+> *FLARE: Framework for deep Learning and Analysis with ROOT in high-Energy physics*.
+> [Version 1.0.0](https://github.com/cmhcyd/FLARE-HEP/releases/tag/v1.0.0) [Software].
+
+Use GitHub's **Cite this repository** button or [CITATION.cff](CITATION.cff)
+for machine-readable metadata. The original BESIII benchmark used DeepLPA v0.8.0.
 
 ## Row identity and splits
 
