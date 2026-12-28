@@ -1,6 +1,6 @@
 # Release history
 
-## FLARE v1.0.0-rc.1 (Python 1.0.0rc1)
+## FLARE v1.0.0 (changes since beta.1)
 
 - Audit declared event keys and support predefined or file-level supervised holdouts.
 - Report background composition and additive acceptance deviations by category.
