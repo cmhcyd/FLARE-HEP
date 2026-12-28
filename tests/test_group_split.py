@@ -27,6 +27,17 @@ class GroupSplitTests(unittest.TestCase):
             self.assertFalse({keys[i] for i in train} & {keys[i] for i in val})
             self.assertEqual(sorted(np.r_[train, val].tolist()), list(range(8)))
 
+    def test_external_overlap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = [Path(directory) / f'{i}.root' for i in range(3)]
+            for path, values in zip(paths, [[0, 2], [1, 3], [2, 4]]):
+                with uproot.recreate(path) as root:
+                    root.mktree('Events', {'id': 2**60 + np.array(values)})
+            args = ([paths[0]], 'Events', 'id', .5, 42, 2)
+            split_event_groups(*args, infer_files=[paths[1]])
+            with self.assertRaisesRegex(ValueError, 'Event overlap'):
+                split_event_groups(*args, infer_files=paths[1:])
+
     def test_reject_invalid_keys(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "a.root"

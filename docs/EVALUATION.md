@@ -5,6 +5,28 @@ Paths are relative to the current directory. The output directory must be
 new. Each tree contains labels, cuts, weights and scores on the **same rows**.
 The evaluator never joins independent files by row number.
 
+To break down background acceptance, add `"composition": {"category": "process_code", "observable": "mass"}`.
+Use any integer category column in the evaluation files and a named observable
+from `observables`. No category is required for development or used to set the
+threshold. Event evaluation requires a single category per event.
+
+`report.json` and, for nonempty results, `composition.csv` give one row per
+occupied background bin and category for each selection, region and weight.
+Counts use the configured unit. Shares use each bin's background yield before
+or after selection. The window spans the observable edges including the last
+edge. For category yields `n` and `k` before and after selection, total bin
+yield `N` before selection and window retention `e`, `contribution_pp` is
+`100 * (k/e - n) / N`. Summing over categories recovers the bin's relative
+acceptance deviation in percentage points. This is an accounting identity,
+not a causal attribution. Undefined ratios are blank, as are ratios and
+contributions for signed weights. Underflow and overflow stay in the ordinary
+distribution report.
+
+Run `python -m examples.composition_cpu_demo toy` from the checkout to reproduce
+a two-bin example. Each background component retains 80% or 20% in both bins,
+but exchanging their abundances changes the aggregate retention from 32% to
+68%. The example verifies the component efficiencies and their summed effects.
+
 ```json
 {
   "tree_name": "Events",

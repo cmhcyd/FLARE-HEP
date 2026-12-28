@@ -55,4 +55,32 @@ evaluation = dict(target='label', group_by=['event'], evaluation_unit='event', d
 (client / 'evaluation.json').write_text(json.dumps(evaluation))
 run(python, '-m', 'flare_hep.utils.evaluate', '--config', 'evaluation.json')
 assert (client / 'evaluation/report.json').exists()
+
+# A second schema: nested tree, zero as signal and repeated event numbers across sources.
+for source in (0, 1):
+    with uproot.recreate(client / f'source{source}.root') as root:
+        root.mktree('Reco/Candidates', dict(batch=np.full(len(i), source), record=2**60+i,
+                    kind=i % 2, angle=np.cos(i), duration=i*.1, process=i % 5))
+config.update(data={'train':['source0.root','source1.root']}, tree_name='Reco/Candidates',
+              target='kind', pos_class=0, features=['angle','duration'], group_by=['batch','record'],
+              split={'method':'source'}, val_ratio=.5, audit={}, selection={}, run_dir='alt')
+(client / 'alt.json').write_text(json.dumps(config))
+run(entry, '--config', 'alt.json')
+run(python, '-m', 'flare_hep.utils.supervised', '--run_dir', 'alt', '--files',
+    'source0.root', 'source1.root', '--output', 'alt.root')
+with uproot.open(client / 'alt.root') as root:
+    tree = root['Reco/Candidates']
+    np.testing.assert_array_equal(tree['record'].array(library='np'), np.tile(2**60+i, 2))
+    np.testing.assert_array_equal(tree['batch'].array(library='np'), np.repeat([0,1], len(i)))
+    background = tree['kind'].array(library='np') != 0
+    accepted = tree['supervised_score'].array(library='np') >= .5
+evaluation.update(tree_name='Reco/Candidates', target='kind', pos_class=0, group_by=['batch','record'],
+                  samples={'replay':['alt.root']}, run_dir='alt_eval',
+                  observables={'time':dict(column='duration', bins=[0,8,16])},
+                  composition={'observable':'time','category':'process'})
+(client / 'alt_eval.json').write_text(json.dumps(evaluation))
+run(python, '-m', 'flare_hep.utils.evaluate', '--config', 'alt_eval.json')
+parts = json.loads((client / 'alt_eval/report.json').read_text())['composition']
+assert sum(r['count_before'] for r in parts) == len(i)
+assert sum(r['count_after'] for r in parts) == np.count_nonzero(background & accepted)
 print('isolated wheel: version, training, inference and evaluation passed')

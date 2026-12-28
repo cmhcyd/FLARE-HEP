@@ -9,6 +9,31 @@ and check how selection changes the acceptance across a physics distribution.
 FLARE was previously called DeepLPA. See [migration](docs/MIGRATION.md),
 [version history](CHANGELOG.md) and [citation](CITATION.cff).
 
+**First run:** [Install, train, replay and evaluate on synthetic ROOT files](docs/QUICKSTART.md).
+No experiment software, private files or GPU required.
+
+## Row identity and splits
+
+Supervised runs preserve file index and original tree entry in `splits.npz`.
+These identify rows in the recorded input files, not physical events.
+Use `group_by` for trusted integer keys, for example `["batch", "record"]`.
+The supervised `audit.json` and evaluation `report.json` flag constant key
+fields, groups spanning files and groups containing multiple targets. These
+patterns can be legitimate. To reject conflicts in known group-level integer
+metadata, set `group_invariants`, for example `["production_id"]`. The check
+covers all input rows, before selection. No field names are inferred.
+
+For a supervised holdout without `data.validation`, optionally set:
+
+- `"split": {"method": "predefined", "branch": "partition"}` to use integer
+  codes 0 (train) and 1 (validation) in `data.train`. Keep test data separate.
+- `"split": {"method": "source"}` to hold out whole files. `val_ratio` applies
+  to files, not rows. Use only when files represent independent sources.
+
+Both methods preserve exclusions and reject declared groups crossing roles.
+Neither reconstructs missing event IDs. Without reliable keys, use candidate
+counts and do not interpret row-level uncertainties as event-level estimates.
+
 ## Installation
 
 Use a dedicated Python 3.11+ environment and a PyTorch build for your CPU or GPU.
@@ -52,8 +77,9 @@ synthetic ROOT files and a reusable `config.json`.
 
 | Goal | Command | Inspect first |
 |---|---|---|
-| Train and replay a classifier | `python examples/supervised_wp_cpu_demo.py --workdir demo-train` | `demo-train/run/manifest.json`, `demo-train/replay.root` |
+| Train, replay and evaluate | `python examples/supervised_wp_cpu_demo.py --workdir demo-train` | `demo-train/run/manifest.json`, `demo-train/results/report.pdf` |
 | Compare existing scores and cuts | `python examples/evaluate_cpu_demo.py demo-evaluation` | `demo-evaluation/results/cutflow.csv` |
+| Check a two-bin composition shift | `python -m examples.composition_cpu_demo demo-mixture` | `demo-mixture/results/composition.csv` |
 
 For your own files, edit a copy of the generated configuration and choose a new
 `run_dir`. Relative paths resolve from the directory where you run the command,
@@ -336,7 +362,23 @@ Early-stopping metrics are `loss` and `auc`, accepting either case. Regression
 uses validation loss. Batch-normalized models need training batches with more
 than one event.
 
+When switching interfaces, set the tree and positive class explicitly. The
+`--data_dir` CLI defaults to `Tree1` and class `0`, supervised JSON to `Tree1`
+and class `1`, and standalone evaluation to `Events` and class `1`. Supervised
+inference reuses the saved configuration; copy its `tree_name`, `target`,
+`pos_class` and `group_by` into the evaluation configuration. The exported
+`supervised_score` already refers to that positive class.
+
+In CLI classification metrics, a missing class makes AUC and rates requiring
+that class undefined (`NaN`); an empty selection has no background fraction.
+Counts for the available rows are still reported.
+
 Optional grouped splitting can be enabled with `--group_branches runno,evtno`.
+During grouped training, files in `infer/` must supply the same key columns
+and must not share keys with `train/`. To rescore training rows, run inference
+separately. Without group keys, FLARE cannot establish event independence.
+For ordinary CLI training, `--train_seed` (default 42) seeds Python, NumPy
+and PyTorch independently of `--split_seed`. HPO uses `--hpo_seed` instead.
 The specified branches must contain scalar integer values that preserve the
 keys without precision loss. Identical composite keys across input files are
 assigned to the same subset; rows are not merged or deleted, and grouping keys

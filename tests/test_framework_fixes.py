@@ -33,6 +33,25 @@ exec(compile(ast.Module(body=functions, type_ignores=[]), "main.py", "exec"), na
 get_loaders = namespace["get_datasets_and_loaders"]
 
 
+class ClassificationMetrics(unittest.TestCase):
+    def test_absent_class_and_empty_selection(self):
+        from main import evaluate
+        logits = torch.tensor([[3., 0.], [0., 3.]])
+        def score(labels, threshold=.5):
+            loader = DataLoader(torch.utils.data.TensorDataset(logits, torch.tensor(labels)), batch_size=2)
+            return evaluate(torch.nn.Identity(), loader, torch.nn.CrossEntropyLoss(), 'cpu',
+                            'classification', pos_class=0, threshold=threshold)
+        signal = score([0, 0])
+        self.assertEqual(signal['sig_eff'], .5)
+        self.assertTrue(np.isnan(signal['bkg_rej']) and np.isnan(signal['auc']))
+        background = score([1, 1])
+        self.assertTrue(np.isnan(background['sig_eff']))
+        self.assertEqual(background['bkg_num'], 1)
+        empty = score([0, 1], 1.)
+        self.assertEqual(empty['auc'], 1.)
+        self.assertTrue(np.isnan(empty['bkg_ratio']))
+
+
 def write_events(path, values, labels=None, arrays=False):
     data = {"feature": np.asarray(values, dtype=np.float32)}
     if labels is not None:

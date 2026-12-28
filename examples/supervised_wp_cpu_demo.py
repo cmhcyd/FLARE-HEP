@@ -10,6 +10,7 @@ cut replace working_point with threshold (default 0.5).
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -58,10 +59,24 @@ def demo(base, weighted=False, physics=False):
     with np.load(base/'run/predictions.npz') as pred, uproot.open(base/'replay.root') as replay:
         for key in ('score','selected'):
             np.testing.assert_array_equal(pred[key][-128:],replay['Events']['supervised_'+key].array(library='np'))
+        test['score'] = replay['Events']['supervised_score'].array(library='np')
+    manifest = json.loads((base/'run/manifest.json').read_text())
+    threshold = manifest['working_point']['threshold']
+    write_root(base/'scored.root', test)
+    evaluation = {k: config[k] for k in ('tree_name', 'target', 'pos_class', 'group_by')}
+    evaluation.update(samples={'test':['scored.root']}, run_dir='results',
+                      models={'ensemble':dict(score='score', working_point=dict(objective='fixed', threshold=threshold))},
+                      observables={'mass':dict(column='mass', bins=[0, .25, .5, .75, 1])},
+                      composition=dict(category='period', observable='mass'))
+    (base/'evaluation.json').write_text(json.dumps(evaluation, indent=2))
+    subprocess.run([sys.executable, '-m', 'utils.evaluate', '--config', str(base/'evaluation.json')],
+                   cwd=base, env=dict(os.environ, PYTHONPATH=str(PROJECT)), check=True)
+    parts = json.loads((base/'results/report.json').read_text())['composition']
+    assert sum(r['count_before'] for r in parts) == 64
+    assert sum(r['count_after'] for r in parts) == np.count_nonzero((test['label']==0) & (test['score']>=threshold))
     report = json.loads((base/'run/diagnostics.json').read_text())
     assert len(report['rows'])==4
     if physics:
-        manifest = json.loads((base/'run/manifest.json').read_text())
         assert manifest['raw_features']==['x','y']
         for member in manifest['members']:
             for row in member['history']:
@@ -72,7 +87,7 @@ def demo(base, weighted=False, physics=False):
         metrics = json.loads((base/'run/weights.json').read_text())['evaluation']
         assert metrics['signed']['auc'] is None and metrics['nominal']['auc'] is not None
         print('Weighted evaluation: 64 independent events, nominal AUC', metrics['nominal']['auc'])
-    print('PASS: 2 seeds, validation WP, 128 unlabeled replay rows, 4 diagnostic groups')
+    print('PASS: 2 seeds, validation WP, 128 unlabeled replay rows, 64 background candidates before selection')
 
 
 if __name__ == '__main__':

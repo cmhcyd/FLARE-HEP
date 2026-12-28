@@ -130,6 +130,7 @@ The options below apply to --data_dir, not to JSON training.''')
     # Evaluation/split
     parser.add_argument("--val_ratio", type=float, default=0.5, help="Validation ratio from training set")
     parser.add_argument("--split_seed", type=int, default=42, help="Random split seed")
+    parser.add_argument("--train_seed", type=int, default=42, help="Training seed for non-HPO runs")
     parser.add_argument("--group_branches", type=str, default="", help="Integer event key branches for group-disjoint train/validation split")
     # Other
     parser.add_argument("--mode", type=str, choices=["train", "infer"], default="train")
@@ -218,7 +219,7 @@ def get_datasets_and_loaders(args):
                     train_files, args.tree_name, args.group_branches,
                     args.val_ratio, args.split_seed, len(train_dataset), labels=labels,
                     num_classes=args.num_classes if labels is not None else None,
-                    pos_class=args.pos_class if labels is not None else 0)
+                    pos_class=args.pos_class if labels is not None else 0, infer_files=test_files)
                 train_subset = Subset(train_dataset, train_indices)
                 val_subset = Subset(train_dataset, val_indices)
             elif _HAS_SKLEARN:
@@ -547,52 +548,26 @@ def evaluate(model, loader, criterion, device, task, pos_class=1, threshold=0.5)
         
         n_classes = probs.shape[1]
         
-        try:
+        if not 0 <= pos_class < n_classes:
+            raise ValueError("pos_class must index an output class")
+        signal = labels == pos_class
+        selected = probs[:, pos_class] >= threshold
+        tp = int(np.count_nonzero(selected & signal))
+        fp = int(selected.sum()) - tp
+        positives = int(signal.sum())
+        negatives = len(labels) - positives
+        auc = float('nan')
+        if np.unique(labels).size == n_classes:
             if n_classes == 2:
-                auc = roc_auc_score((labels == pos_class).astype(np.int64), probs[:, pos_class])
-                metrics["auc"] = float(auc)
-                
-                pos_prob = probs[:, pos_class]
-                preds_pos = (pos_prob >= threshold).astype(np.int64)
-                y_true = (labels == pos_class).astype(np.int64)
+                auc = roc_auc_score(signal, probs[:, pos_class])
             else:
-                try:
-                    auc = roc_auc_score(labels, probs, multi_class='ovr', average='macro')
-                    metrics["auc"] = float(auc)
-                except Exception as e:
-                    print(f"Warning: Multi-class AUC calculation failed: {e}")
-                    metrics["auc"] = float("nan")
-                pos_prob = probs[:, pos_class]
-                preds_pos = (pos_prob >= threshold).astype(np.int64)
-                y_true = (labels == pos_class).astype(np.int64)
-            
-            TP = np.sum((preds_pos == 1) & (y_true == 1))
-            FP = np.sum((preds_pos == 1) & (y_true == 0))
-            TN = np.sum((preds_pos == 0) & (y_true == 0))
-            FN = np.sum((preds_pos == 0) & (y_true == 1))
-            P = max(1, TP + FN)
-            N = max(1, TN + FP)
-            tpr = TP / P
-            fpr = FP / N
-            bkgt = TP / (TP + FP) if (TP + FP) > 0 else 0
-            
-            metrics["sig_eff"] = float(tpr)
-            metrics["bkg_acc"] = float(fpr)
-            metrics["bkg_rej"] = float(1.0 - fpr)
-            metrics["bkg_ratio"] = float(1.0 - bkgt)
-            metrics["sig_num"] = float(TP)
-            metrics["bkg_num"] = float(FP)
-            
-        except Exception as e:
-            print(f"Warning: Metric calculation failed: {e}")
-            metrics["auc"] = float("nan")
-            metrics["sig_eff"] = float("nan")
-            metrics["bkg_acc"] = float("nan")
-            metrics["bkg_rej"] = float("nan")
-            metrics["bkg_ratio"] = float("nan")
-            metrics["sig_num"] = float("nan")
-            metrics["bkg_num"] = float("nan")
-            
+                auc = roc_auc_score(labels, probs, multi_class='ovr', average='macro')
+        fpr = fp / negatives if negatives else float('nan')
+        metrics.update(auc=float(auc), sig_num=float(tp), bkg_num=float(fp),
+                       sig_eff=tp / positives if positives else float('nan'),
+                       bkg_acc=fpr, bkg_rej=1.0 - fpr,
+                       bkg_ratio=fp / (tp + fp) if tp + fp else float('nan'))
+
     return metrics
 
 @torch.no_grad()
@@ -765,6 +740,12 @@ def main():
         print(json.dumps(train_supervised(config), indent=2))
         return
     args = parse_args()
+    if args.mode == 'train' and not args.hpo:
+        import random
+        random.seed(args.train_seed)
+        np.random.seed(args.train_seed)
+        torch.manual_seed(args.train_seed)
+        print(f"[INFO] train_seed={args.train_seed}, split_seed={args.split_seed}")
     if args.train_auc_max_samples < 0:
         raise ValueError("--train_auc_max_samples must be non-negative")
     if args.hpo and args.mode != "train":
@@ -957,8 +938,9 @@ def main():
 
             if args.save_pred:
                 if args.task == "classification" and pred_class_all is not None:
-                    np.save(args.save_pred, pred_class_all)
-                    print(f"Infer: Saved predicted classes to {args.save_pred}, shape={pred_class_all.shape}")
+                    preds = pred_prob_all if args.pred_prob else pred_class_all
+                    np.save(args.save_pred, preds)
+                    print(f"Infer: Saved predictions to {args.save_pred}, shape={preds.shape}")
                 elif args.task == "regression" and pred_value_all is not None:
                     np.save(args.save_pred, pred_value_all)
                     print(f"Infer: Saved regression predictions to {args.save_pred}, shape={pred_value_all.shape}")

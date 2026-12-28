@@ -364,23 +364,20 @@ class SearchTrainingTests(unittest.TestCase):
 
 class BinaryAUCTests(unittest.TestCase):
     def test_evaluation_maps_selected_class_to_positive(self):
-        # Exercise the actual AUC expression without importing the full ROOT stack.
-        source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "evaluate")
-        assignment = next(n for n in ast.walk(function) if isinstance(n, ast.Assign)
-                          and any(isinstance(t, ast.Name) and t.id == "auc" for t in n.targets))
-        expression = compile(ast.Expression(assignment.value), "main.py", "eval")
+        import torch
+        import main
         labels = np.array([0, 1, 0, 1])
         probs = np.array([[0.9, 0.1], [0.1, 0.9], [0.8, 0.2], [0.2, 0.8]])
+        dataset = torch.utils.data.TensorDataset(torch.tensor(np.log(probs)), torch.tensor(labels))
+        loader = torch.utils.data.DataLoader(dataset, batch_size=2)
         for pos_class in (0, 1):
-            def roc_auc_score(binary_labels, score):
-                np.testing.assert_array_equal(binary_labels, (labels == pos_class).astype(np.int64))
-                np.testing.assert_array_equal(score, probs[:, pos_class])
-                return 1.0
-            result = eval(expression, {"np": np, "labels": labels, "probs": probs,
-                                       "pos_class": pos_class, "roc_auc_score": roc_auc_score})
-            self.assertEqual(result, 1.0)
+            with patch.object(main, 'roc_auc_score', wraps=main.roc_auc_score) as auc:
+                result = main.evaluate(torch.nn.Identity(), loader, torch.nn.CrossEntropyLoss(),
+                                       'cpu', 'classification', pos_class)
+            binary_labels, score = auc.call_args.args
+            np.testing.assert_array_equal(binary_labels, labels == pos_class)
+            np.testing.assert_allclose(score, probs[:, pos_class])
+            self.assertEqual(result['auc'], 1.0)
 
 
 if __name__ == "__main__":

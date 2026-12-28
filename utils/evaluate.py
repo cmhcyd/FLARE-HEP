@@ -8,6 +8,7 @@ import numpy as np
 import uproot
 
 from .event_weights import _vector, constant_per_event, group_ids, max_per_event
+from .identity import audit_groups
 from .expressions import evaluate_expression, evaluate_selection, extract_expression_variables, selection_variables
 from .weighted import compare_selections, evaluate_weights, joint_efficiency
 from .working_points import physics_metrics, scan_working_points
@@ -38,9 +39,9 @@ def _cut_rules(cfg, dev):
 
 def _config(config):
     defaults = dict(tree_name='Events', pos_class=1, cuts={}, models={}, weights={'nominal':'1'},
-                    regions={}, strata=[], group_by=[], evaluation_unit='candidate',
+                    regions={}, strata=[], group_by=[], group_invariants=[], evaluation_unit='candidate',
                     development=[], bootstrap_reps=0, seed=0, expected_yields=None, observables={},
-                    joint_observables={}, shape_probe=None)
+                    joint_observables={}, shape_probe=None, composition=None)
     required = {'samples','target','run_dir'}
     if not isinstance(config, dict) or required-config.keys() or config.keys()-defaults.keys()-required:
         raise ValueError('unknown or missing evaluation keys')
@@ -49,7 +50,9 @@ def _config(config):
     for key in ('tree_name','target','run_dir'):
         if not isinstance(cfg[key],str) or not cfg[key].strip():
             raise ValueError(f'invalid {key}')
-    for key in ('group_by','strata'):
+    if cfg['group_invariants'] and not cfg['group_by']:
+        raise ValueError('group_invariants requires group_by')
+    for key in ('group_by','group_invariants','strata'):
         names = cfg[key]
         if (not isinstance(names,list) or any(not isinstance(n,str) or not n for n in names)
                 or len(set(names)) != len(names)):
@@ -73,6 +76,12 @@ def _config(config):
         if (not isinstance(item,dict) or set(item) not in ({'column','bins'},{'expr','bins'}) or
                 not isinstance(item.get('column',item.get('expr')),str) or not _sources(item)):
             raise ValueError('observables require a column or expression and bins')
+    comp = cfg['composition']
+    if comp is not None:
+        if (not isinstance(comp,dict) or set(comp) != {'category','observable'} or
+                not all(isinstance(v,str) and v.strip() for v in comp.values()) or
+                comp['observable'] not in cfg['observables'] or comp['category']==cfg['target']):
+            raise ValueError('composition requires a category distinct from target and a configured observable')
     for axes in cfg['joint_observables'].values():
         if (not isinstance(axes,list) or len(axes)<2 or
                 any(not isinstance(k,str) or k not in cfg['observables'] for k in axes) or
@@ -120,7 +129,7 @@ def _read(cfg, name, files, report, seen):
         raise ValueError(f'{name}: expected nonempty ROOT file list')
     dev = name == 'development'
     expressions = {'nominal':cfg['weights']['nominal']} if dev else cfg['weights']
-    fields = {cfg['target'], *cfg['group_by']}
+    fields = {cfg['target'], *cfg['group_by'], *cfg['group_invariants']}
     for expr in [*expressions.values(), *(m['score'] for m in cfg['models'].values())]:
         fields.update(extract_expression_variables(expr))
     for key in _axes(cfg,dev):
@@ -128,6 +137,8 @@ def _read(cfg, name, files, report, seen):
     for rule in _cut_rules(cfg,dev).values():
         fields.update(selection_variables(_rule(rule)))
     if not dev:
+        if cfg['composition']:
+            fields.add(cfg['composition']['category'])
         fields.update(cfg['strata'])
         for rule in cfg['regions'].values():
             fields.update(selection_variables(_rule(rule)))
@@ -157,11 +168,15 @@ def _read(cfg, name, files, report, seen):
             raise ValueError(f'input changed while reading {path}')
         report['inputs'].append(dict(sample=name, path=str(path), sha256=digest))
     cols = {k:np.concatenate(v) for k,v in parts.items()}
-    for key in [cfg['target'],*cfg['group_by'],*([] if dev else cfg['strata'])]:
+    if not dev and cfg['composition'] and cols[cfg['composition']['category']].dtype.kind not in 'iub':
+        raise ValueError('composition category must contain integer codes')
+    for key in [cfg['target'],*cfg['group_by'],*cfg['group_invariants'],*([] if dev else cfg['strata'])]:
         if cols[key].dtype.kind not in 'iub':
             raise ValueError(f'{key}: labels and keys must be integers without lossy promotion')
     if not len(cols[cfg['target']]):
         raise ValueError(f'{name}: empty ROOT sample')
+    sources = np.repeat(np.arange(len(files)), [len(a) for a in parts[cfg['target']]])
+    report.setdefault('identity', {})[name] = audit_groups(cfg, cols, sources)
     return cols
 
 
@@ -209,7 +224,34 @@ def _decisions(points, scores, cuts):
     return {**cuts, **{k:s>=points[k]['threshold'] for k,s in scores.items()}}
 
 
-def _record(report, sample, region, view, signed, probes):
+def _composition(values, edges, category, background, passed, weights, signed):
+    # Use only occupied bin/category pairs, even for sparse 64-bit category codes.
+    edges = np.asarray(edges, dtype=float)
+    valid = background & (values >= edges[0]) & (values <= edges[-1])
+    index = np.minimum(np.searchsorted(edges, values[valid], side='right')-1, len(edges)-2)
+    pairs, ids = np.unique(np.rec.fromarrays([index,category[valid]]), return_inverse=True)
+    ids = ids.ravel()
+    before = np.bincount(ids)
+    after = np.bincount(ids[passed[valid]], minlength=len(pairs))
+    w = weights[valid]
+    total = np.bincount(ids, weights=w)
+    kept = np.bincount(ids, weights=w*passed[valid])
+    local = np.bincount(index, weights=w)
+    selected = np.bincount(index, weights=w*passed[valid])
+    efficiency = kept.sum()/total.sum() if not signed and total.sum() else None
+    for i,(b,c) in enumerate(pairs.tolist()):
+        first = total[i]/local[b] if not signed and local[b] else None
+        last = kept[i]/selected[b] if not signed and selected[b] else None
+        yield dict(category=c, low=float(edges[b]), high=float(edges[b+1]),
+                   count_before=int(before[i]), count_after=int(after[i]),
+                   sumw_before=float(total[i]), sumw_after=float(kept[i]),
+                   share_before=first, share_after=last,
+                   retention=kept[i]/total[i] if not signed and total[i] else None,
+                   contribution_pp=100*(kept[i]/local[b]/efficiency-first)
+                   if efficiency and local[b] else None)
+
+
+def _record(report, sample, region, view, signed, probes, category_codes=None):
     cfg, points = report['config'], report['working_points']
     signal, groups, weights, scores, cuts, observables = view
     every = np.ones(len(signal),bool)
@@ -243,6 +285,11 @@ def _record(report, sample, region, view, signed, probes):
                     for name,axes in cfg['joint_observables'].items()}
             row = dict(sample=sample,region=region,weight=variant,selection=name,kind=kind,
                        threshold=points[name]['threshold'] if kind=='model' else None)
+            if category_codes is not None and kind!='preselection':
+                axis = cfg['composition']['observable']
+                for part in _composition(observables[axis], cfg['observables'][axis]['bins'],
+                                         category_codes, ~signal, mask, weights[variant], d['signed']):
+                    report['composition'].append(dict(**row, observable=axis, signed=d['signed'], **part))
             row.update({k:d[k] for k in ('signed','signal_efficiency','background_efficiency','purity','auc')})
             for category,counts in d['yields'].items():
                 before, after = counts['before'],counts['after']
@@ -276,6 +323,8 @@ def run_evaluation(config):
     seen, development = set(), set()
     report = dict(config=cfg,inputs=[],working_points={},rows=[],details=[],empty_regions=[],
                   baseline=next(reversed(cfg['cuts']),'preselection'),metric_parameters={})
+    if cfg['composition']:
+        report['composition'] = []
     for key in ('a','background_relative_uncertainty'):
         for model in cfg['models'].values():
             spec = model['working_point']
@@ -315,7 +364,12 @@ def run_evaluation(config):
             view = _view(cfg,cols,mask)
             if region=='all':
                 signed = {k for k,w in view[2].items() if np.any(w<0)}
-            _record(report,sample,region,view,signed,probes)
+            codes = None
+            if cfg['composition']:
+                codes = cols[cfg['composition']['category']][mask]
+                if cfg['evaluation_unit']=='event':
+                    codes = constant_per_event(codes,group_ids(cfg,cols,mask))
+            _record(report,sample,region,view,signed,probes,codes)
     out.mkdir(parents=True,exist_ok=False)
     write_report(out, report)
     return report

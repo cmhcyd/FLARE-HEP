@@ -162,6 +162,8 @@ def write_report(directory, report):
     (directory / 'report.json').write_text(encoded, encoding='utf-8')
     columns = list(dict.fromkeys(key for row in rows for key in row))
     _csv(directory / 'cutflow.csv', rows, columns)
+    if report.get('composition'):
+        _csv(directory / 'composition.csv', report['composition'], list(report['composition'][0]))
     scans = []
     for model, point in report['working_points'].items():
         scan = point['scan']

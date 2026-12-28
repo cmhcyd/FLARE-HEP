@@ -1,5 +1,13 @@
 # Release history
 
+## FLARE v1.0.0-rc.1 (Python 1.0.0rc1)
+
+- Audit declared event keys and support predefined or file-level supervised holdouts.
+- Report background composition and additive acceptance deviations by category.
+- Reject overlapping event keys during grouped CLI training with external inputs.
+- Honor probability output for labeled inference and distinguish undefined rates from zero.
+- Separate CLI training and split seeds. Add a synthetic workflow from training to evaluation.
+
 ## FLARE v1.0.0-beta.1 (Python 1.0.0b1)
 
 - The wheel installs only `flare_hep`. See [migration](docs/MIGRATION.md)

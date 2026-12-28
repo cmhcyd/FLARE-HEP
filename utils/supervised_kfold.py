@@ -29,6 +29,8 @@ def run_grouped_kfold(config, folds=5):
         from main import import_class, train_one_epoch
 
     cfg = validate_config(config)
+    if cfg['split']:
+        raise ValueError('grouped K-fold cannot use a train/validation split policy')
     if 'event_weights' in cfg:
         if config['event_weights'].get('evaluation_role', 'test') != 'test':
             raise ValueError('grouped K-fold evaluates weights on held-out test rows only')
@@ -42,7 +44,7 @@ def run_grouped_kfold(config, folds=5):
     cols, pool, initial, identity, fingerprints = _read(cfg)
     run = Path(cfg['run_dir'])
     run.mkdir(parents=True, exist_ok=False)
-    base_roles = _partition(cfg, cols, pool, initial, run, fingerprints, split=False)
+    base_roles = _partition(cfg, cols, pool, initial, run, fingerprints, identity['file_id'], split=False)
     eligible = np.flatnonzero(base_roles == 'train')
     labels = cols[cfg['target']]
     classes = set(range(cfg['num_classes']))

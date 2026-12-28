@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader, TensorDataset
 import uproot
 
 from .decorrelation import disco_loss
+from .identity import audit_groups
 from .expressions import evaluate_selection, selection_variables, evaluate_expression, extract_expression_variables
 from .weighted import compare_selections
 from .preprocessing import (apply_masked_scaler, derive_features, derived_dependencies,
@@ -61,6 +62,7 @@ def validate_config(config):
         raise ValueError('profile_features must be boolean')
     cfg = _options(deepcopy(config), dict(tree_name='Tree1', pos_class=1, num_classes=2, group_by=[],
         split_seed=42, seed=42, val_ratio=.2, model_class='model.MLP.MLP', model_args={},
+        group_invariants=[], split=None,
         loss_class='torch.nn.CrossEntropyLoss', loss_args={}, batch_size=64, epochs=10, lr=.001,
         device='cpu', derived=[], missing_sentinels=[], impute='median', selection={}, audit={}, disco={}),
         {'data', 'features', 'target', 'run_dir'} | optional)
@@ -81,6 +83,17 @@ def validate_config(config):
     if not data['train'] or not _names(cfg['features']):
         raise ValueError('empty training files or features')
     _names(cfg['group_by'])
+    if _names(cfg['group_invariants']) and not cfg['group_by']:
+        raise ValueError('group_invariants requires group_by')
+    policy = cfg['split']
+    if policy is not None:
+        if not isinstance(policy, dict) or policy.get('method') not in ('predefined', 'source') or data['validation']:
+            raise ValueError('split requires predefined or source without explicit validation files')
+        if policy['method'] == 'predefined':
+            _options(policy, {}, ('method', 'branch'))
+            _names([policy['branch'], cfg['target'], *cfg['group_by']])
+        else:
+            _options(policy, {}, ('method',))
     for key in ('target', 'tree_name', 'run_dir', 'model_class','loss_class','device'):
         if not isinstance(cfg[key], str) or not cfg[key].strip(): raise ValueError(f'invalid {key}')
     for key, low in [('num_classes',2), ('batch_size',2), ('epochs',1), ('seed',0), ('split_seed',0)]:
@@ -119,7 +132,9 @@ def validate_config(config):
         mapping = _options(audit['mapping'], {}, ('file','source','tag'))
         for key in _names([mapping['source'], mapping['tag']]):
             if key not in audit['group_by']: audit['group_by'].append(key)
-    blocked = {cfg['target'], *cfg['group_by'], *d['protected'], *audit['group_by']}
+    blocked = {cfg['target'], *cfg['group_by'], *cfg['group_invariants'], *d['protected'], *audit['group_by']}
+    if policy and 'branch' in policy:
+        blocked.add(policy['branch'])
     if 'physics_losses' in cfg:
         blocked.update(auxiliary_names(cfg['physics_losses']))
     if 'event_weights' in cfg:
@@ -158,8 +173,10 @@ def _sha256(path):
 
 def _read(cfg):
     audit = cfg['audit']
-    keys = {cfg['target'], *cfg['group_by'], *_raw_features(cfg)}
+    keys = {cfg['target'], *cfg['group_by'], *cfg['group_invariants'], *_raw_features(cfg)}
     train_keys = {cfg['target'], *audit['group_by']}
+    if cfg['split'] and 'branch' in cfg['split']:
+        train_keys.add(cfg['split']['branch'])
     for name, rule in cfg['selection'].items():
         (keys if name == 'common' else train_keys).update(selection_variables(rule))
     for rule in audit['forbid']: train_keys.update(selection_variables(rule))
@@ -240,7 +257,7 @@ def _read(cfg):
     training = {k:np.concatenate(v) for k,v in train_parts.items()}
     for name in audit['group_by']:
         if training[name].dtype.kind not in 'iub': raise ValueError(f'{name} must be integer')
-    for name in [cfg['target'], *cfg['group_by'], *cfg.get('diagnostics',{}).get('group_by',[])]:
+    for name in [cfg['target'], *cfg['group_by'], *cfg['group_invariants'], *cfg.get('diagnostics',{}).get('group_by',[])]:
         if cols[name].dtype.kind not in 'iub': raise ValueError(f'{name} must be integer')
     identity = dict(files=files, file_id=np.concatenate(file_ids), entry=np.concatenate(entries))
     return cols, training, np.concatenate(roles), identity, fingerprints
@@ -263,7 +280,7 @@ def _mapped_roles(mapping, cols, fingerprints):
     return np.array([table.get(k, 'unknown') for k in zip(cols[mapping['source']].tolist(), cols[mapping['tag']].tolist())])
 
 
-def _partition(cfg, cols, pool, initial, run, fingerprints, *, split=True):
+def _partition(cfg, cols, pool, initial, run, fingerprints, file_ids, *, split=True):
     audit, selection = cfg['audit'], cfg['selection']
     y = cols[cfg['target']]
     roles = initial.copy()
@@ -289,12 +306,27 @@ def _partition(cfg, cols, pool, initial, run, fingerprints, *, split=True):
         return [dict(role=k[0], values=list(k[1:]), count=v) for k,v in sorted(counts.items())]
     report = dict(fields=fields, before=cross(initial), after=cross(roles), unknown_count=int((roles=='unknown').sum()))
     report['scope'] = 'data.train'
+    report['identity'] = audit_groups(cfg, cols, file_ids)
     report['constant_group_keys'] = [k for k in cfg['group_by']
                                      if len(y) and np.all(cols[k] == cols[k][0])]
     violations = [int(((roles[source] == 'train') & evaluate_selection(rule, pool)).sum()) for rule in audit['forbid']]
     report['forbid_counts'] = violations
     (run/'audit.json').write_text(json.dumps(report, indent=2))
     if any(violations): raise ValueError(f'forbidden training rows: {violations}')
+    policy = cfg['split']
+    if policy:
+        active = roles == 'train'
+        if policy['method'] == 'predefined':
+            codes = pool[policy['branch']]
+            if codes.dtype.kind not in 'iub' or not np.isin(codes, [0, 1]).all():
+                raise ValueError('predefined split requires integer 0 (train) or 1 (validation)')
+            roles[source & active] = np.where(codes[active[source]] == 1, 'validation', 'train')
+        else:
+            files = np.unique(file_ids[active])
+            if len(files) < 2:
+                raise ValueError('source split requires at least two active files')
+            _, val = train_test_split(files, test_size=cfg['val_ratio'], random_state=cfg['split_seed'])
+            roles[active & np.isin(file_ids, val)] = 'validation'
     keys = list(zip(*(cols[k].tolist() for k in cfg['group_by']))) if cfg['group_by'] else range(len(y))
     assigned, training = {}, {}
     for i, (key, role) in enumerate(zip(keys, roles)):
@@ -306,7 +338,7 @@ def _partition(cfg, cols, pool, initial, run, fingerprints, *, split=True):
         report.update(final=cross(roles), final_counts=dict(Counter(roles.tolist())))
         (run/'audit.json').write_text(json.dumps(report, indent=2))
         return roles
-    if not cfg['data']['validation']:
+    if not cfg['data']['validation'] and not policy:
         _, val = train_test_split(list(training), test_size=cfg['val_ratio'], random_state=cfg['split_seed'])
         for key in val: roles[training[key]] = 'validation'
     if not (roles == 'validation').any() or (roles == 'train').sum() < 2: raise ValueError('empty validation or insufficient training rows')
@@ -653,7 +685,7 @@ def run_classifier(config, epoch_fn, import_class):
     run = Path(cfg['run_dir'])
     cols, pool, initial, identity, fingerprints = _read(cfg)
     run.mkdir(parents=True, exist_ok=False)
-    roles = _partition(cfg, cols, pool, initial, run, fingerprints)
+    roles = _partition(cfg, cols, pool, initial, run, fingerprints, identity['file_id'])
     return _train_partition(cfg, cols, initial, identity, fingerprints, roles, run, epoch_fn, import_class)
 
 

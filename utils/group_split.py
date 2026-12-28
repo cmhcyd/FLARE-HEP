@@ -3,12 +3,7 @@ import uproot
 from sklearn.model_selection import train_test_split
 
 
-def split_event_groups(files, tree_name, branches, val_ratio, seed, expected_rows,
-                       labels=None, num_classes=None, pos_class=0):
-    names = [name.strip() for name in branches.split(",")]
-    if not all(names) or len(set(names)) != len(names):
-        raise ValueError("--group_branches must contain distinct, non-empty branch names")
-    keys = []
+def _event_keys(files, tree_name, names):
     for file in files:
         with uproot.open(file) as root:
             tree = root[tree_name]
@@ -24,12 +19,22 @@ def split_event_groups(files, tree_name, branches, val_ratio, seed, expected_row
                 if values.ndim != 1 or values.dtype.kind not in "iu":
                     raise ValueError(f"Group branch {name} in {file} must be scalar integers without precision loss")
                 columns.append(values)
-            keys.extend(zip(*(column.tolist() for column in columns)))
+            yield from zip(*(column.tolist() for column in columns))
+
+
+def split_event_groups(files, tree_name, branches, val_ratio, seed, expected_rows,
+                       labels=None, num_classes=None, pos_class=0, infer_files=()):
+    names = [name.strip() for name in branches.split(",")]
+    if not all(names) or len(set(names)) != len(names):
+        raise ValueError("--group_branches must contain distinct, non-empty branch names")
+    keys = list(_event_keys(files, tree_name, names))
     if len(keys) != expected_rows:
         raise ValueError("Group key count does not match dataset rows")
     groups = {}
     for index, key in enumerate(keys):
         groups.setdefault(key, []).append(index)
+    if any(key in groups for key in _event_keys(infer_files, tree_name, names)):
+        raise ValueError("Event overlap between train and infer; check --group_branches")
     if len(groups) < 2:
         raise ValueError("Group split requires at least two distinct event keys")
     group_list = list(groups.values())
