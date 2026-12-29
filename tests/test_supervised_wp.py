@@ -77,6 +77,35 @@ class WorkingPoint(unittest.TestCase):
             for key in ('score','selected'):
                 np.testing.assert_array_equal(f['Events']['supervised_'+key].array(library='np'),pred[key][-64:])
 
+    def test_stream_replay(self):
+        import awkward as ak
+        from utils.model_provenance import verify_sidecar
+        train_supervised(self.cfg)
+        paths = [write_root(self.base/f'part{i}.root',dict(sample(800+i*100,37),
+                 tracks=ak.Array([[1.,2.],[]]*18+[[3.]]))) for i in range(2)]
+        normal, streamed = self.base/'full.root', self.base/'stream.root'
+        infer_supervised(self.run_path,paths,normal)
+        infer_supervised(self.run_path,paths,streamed,step_size=16)
+        with uproot.open(normal) as a, uproot.open(streamed) as b:
+            x,y = a['Events'],b['Events']
+            self.assertEqual(x.keys(), y.keys())
+            for k in x.keys():
+                if k=='supervised_score':
+                    np.testing.assert_allclose(x[k].array(library='np'),y[k].array(library='np'),atol=1e-6)
+                else:
+                    self.assertEqual(x[k].array().to_list(),y[k].array().to_list())
+        self.assertEqual(verify_sidecar(normal,run_dir=self.run_path),verify_sidecar(streamed,run_dir=self.run_path))
+        bad = self.base/'bad.root'
+        with self.assertRaisesRegex(ValueError,'schemas'):
+            infer_supervised(self.run_path,[paths[0],self.base/'input.root'],bad,step_size=16)
+        self.assertFalse(bad.exists())
+        info = self.run_path/'manifest.json'
+        manifest = json.loads(info.read_text())
+        manifest['working_point']['threshold'] += .01
+        info.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError,'threshold mismatch'):
+            verify_sidecar(streamed,run_dir=self.run_path)
+
     def test_refuse_overlap(self):
         self.cfg['working_point']['files']=self.cfg['data']['test']
         with self.assertRaisesRegex(ValueError,'overlapping'): train_supervised(self.cfg)

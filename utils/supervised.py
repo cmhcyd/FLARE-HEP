@@ -22,7 +22,7 @@ from torch.utils.data import DataLoader, TensorDataset
 import uproot
 
 from .decorrelation import disco_loss
-from .identity import audit_groups
+from .identity import audit_groups, file_sha256 as _sha256
 from .expressions import evaluate_selection, selection_variables, evaluate_expression, extract_expression_variables
 from .weighted import compare_selections
 from .preprocessing import (apply_masked_scaler, derive_features, derived_dependencies,
@@ -164,11 +164,6 @@ def validate_config(config):
         bins = np.asarray(diag['bins'],float)
         if bins.ndim != 1 or len(bins)<2 or not (np.diff(bins)>0).all(): raise ValueError('invalid bin edges')
     return cfg
-
-
-def _sha256(path):
-    with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def _read(cfg):
@@ -762,23 +757,36 @@ def verify_supervised_run(run_dir, *, artifacts_only=False):
     return manifest
 
 
-def predict_supervised_members(run_dir, columns, device='cpu'):
+def _predictor(run, manifest, device, *, cache=False):
     if __package__ and __package__.startswith("flare_hep"):
         from flare_hep.main import import_class
     else:
         from main import import_class
-    run = Path(run_dir)
-    manifest = verify_supervised_run(run, artifacts_only=True)
     cfg = manifest['config']
-    x, mask = feature_matrix(cfg, columns)
-    with np.load(run/'scaler.npz') as scaler:
+    with np.load(run/'scaler.npz') as archive:
+        scaler = dict(archive)
+    models = []
+    def predict(columns):
+        x, mask = feature_matrix(cfg, columns)
         x = apply_encoding(x, mask, scaler) if 'encoding' in cfg else apply_masked_scaler(x, mask, scaler)
-    model = _model(cfg, import_class, x.shape[1]).to(device)
-    predictions = []
-    for member in manifest['members']:
-        model.load_state_dict(torch.load(run/member['model'], map_location=device, weights_only=True))
-        predictions.append(_logits(model, x, device, cfg['batch_size']).softmax(1).numpy())
-    return predictions
+        predictions = []
+        for i, member in enumerate(manifest['members']):
+            if i < len(models):
+                model = models[i]
+            else:
+                if cache or i == 0:
+                    model = _model(cfg, import_class, x.shape[1]).to(device)
+                model.load_state_dict(torch.load(run/member['model'], map_location=device, weights_only=True))
+                if cache:
+                    models.append(model)
+            predictions.append(_logits(model, x, device, cfg['batch_size']).softmax(1).numpy())
+        return predictions
+    return predict
+
+
+def predict_supervised_members(run_dir, columns, device='cpu'):
+    manifest = verify_supervised_run(run_dir, artifacts_only=True)
+    return _predictor(Path(run_dir), manifest, device)(columns)
 
 
 def predict_supervised(run_dir, columns, device='cpu'):
@@ -792,10 +800,71 @@ def _raw_features(cfg):
     return sorted(raw)
 
 
-def infer_supervised(run_dir, files, output, device='cpu'):
+def _stream_inference(run, files, output, device, step_size, manifest):
+    from tempfile import TemporaryDirectory
+    import os
+    import awkward as ak
+    from .saveroot import _write_ttree
+    from .model_provenance import input_fingerprints, write_inference_sidecar, _sidecar
+
+    output = Path(output)
+    if output.exists() or _sidecar(output).exists():
+        raise FileExistsError('output or provenance already exists')
+    cfg = manifest['config']
+    names = _raw_features(cfg)
+    tree_name = cfg['tree_name']
+    original = [Path(p).stat().st_ctime_ns for p in files]
+    inputs = input_fingerprints(files)
+    predict = _predictor(run, manifest, device, cache=True)
+    def chunks():
+        schema = None
+        for path in files:
+            with uproot.open(path, array_cache=None) as root:
+                tree = root[tree_name]
+                if {'supervised_score','supervised_selected'} & set(tree.keys()):
+                    raise ValueError('prediction branches already exist')
+                if schema is not None and schema != tree.typenames():
+                    raise ValueError('incompatible input branch schemas')
+                schema = tree.typenames()
+                for part in tree.iterate(step_size=step_size, library='ak', how=dict):
+                    yield part
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        target = Path(tmp)/'predict.root'
+        with uproot.create(target) as root:
+            tree = None
+            for current in chunks():
+                pred = predict({k:ak.to_numpy(current[k]) for k in names})
+                score = np.mean(pred,axis=0)[:,cfg['pos_class']]
+                current.update(supervised_score=score,
+                               supervised_selected=(score >= manifest['working_point']['threshold']).astype('i4'))
+                if tree is None:
+                    tree = _write_ttree(root,tree_name,current)
+                else:
+                    tree.extend(current)
+            if tree is None:
+                raise ValueError('empty inference sample')
+        if original != [Path(p).stat().st_ctime_ns for p in files] or json.loads((run/'manifest.json').read_text()) != manifest:
+            raise ValueError('input or manifest changed during inference')
+        write_inference_sidecar(target, run, inputs=inputs, step_size=step_size)
+        os.link(target, output)
+        os.link(_sidecar(target), _sidecar(output))
+    return str(output)
+
+
+def infer_supervised(run_dir, files, output, device='cpu', *, step_size=None):
     from .saveroot import save_extra_branches_root
+    from .model_provenance import input_fingerprints, write_inference_sidecar
+    files = list(files)
+    if step_size is not None:
+        if type(step_size) is not int or step_size < 1:
+            raise ValueError('step_size must be a positive number of entries')
+        manifest = verify_supervised_run(run_dir, artifacts_only=True)
+        return _stream_inference(Path(run_dir), files, output, device, step_size, manifest)
     manifest = json.loads((Path(run_dir)/'manifest.json').read_text())
     cfg = manifest['config']
+    inputs = input_fingerprints(files)
     names = _raw_features(cfg)
     counts, parts = [], []
     for path in files:
@@ -806,8 +875,10 @@ def infer_supervised(run_dir, files, output, device='cpu'):
     cols = {k: np.concatenate([part[k] for part in parts]) for k in names}
     score = predict_supervised(run_dir, cols, device)[:, cfg['pos_class']]
     selected = score >= manifest['working_point']['threshold']
-    return save_extra_branches_root(str(output), cfg['tree_name'], files, counts,
+    written = save_extra_branches_root(str(output), cfg['tree_name'], files, counts,
         {'supervised_score': score, 'supervised_selected': selected.astype('i4')}, 'ALL', [], False)
+    write_inference_sidecar(written, run_dir, inputs=inputs)
+    return written
 
 
 if __name__ == '__main__':
@@ -817,4 +888,5 @@ if __name__ == '__main__':
     parser.add_argument('--files', nargs='+', required=True)
     parser.add_argument('--output', required=True)
     parser.add_argument('--device', default='cpu')
+    parser.add_argument('--step_size', type=int, help='stream this many ROOT entries at a time')
     print(infer_supervised(**vars(parser.parse_args())))

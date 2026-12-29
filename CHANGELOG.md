@@ -1,5 +1,31 @@
 # Release history
 
+## FLARE v1.1.0
+
+Includes the changes listed under both candidates below. No runtime changes
+since RC2. Existing supervised training configurations and the default
+whole-file inference path are unchanged. The optional PyROOT example is
+not a runtime dependency.
+
+## FLARE v1.1.0-rc.2 (Python 1.1.0rc2, local candidate)
+
+- Read scalar TTree string candidate IDs, including object arrays of strings.
+  Add a disk-backed `summary_only=True` comparison for large archives.
+- Warn on invalid scores by default; add strict mode and explicit interval endpoints.
+- Report constant keys, repeated-row fraction and mean rows per group in external audits.
+- Provide an optional unbinned PyROOT adapter example, without new core dependencies.
+
+## FLARE v1.1.0-rc.1 (Python 1.1.0rc1, local candidate)
+
+- Stream supervised ROOT inference with `--step_size`; whole-file replay remains the default.
+- Write a provenance sidecar with supervised predictions. Check model artifacts,
+  compare scores by candidate identity, and audit overlap against stored splits.
+- Add grouped distribution probes and optional variable-pair diagnostics to reports.
+- Propagate control weights and signal efficiency factors through frozen selections.
+  Export correlated MC templates and paired bootstrap covariance for external fits.
+- Include CPU examples for conditional scans and closure. The analysis owns the
+  likelihood, background functions, control assumptions and systematic assignments.
+
 ## FLARE v1.0.0 (changes since beta.1)
 
 - Audit declared event keys and support predefined or file-level supervised holdouts.

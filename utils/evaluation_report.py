@@ -152,6 +152,38 @@ def _probe_figure(sample, rows):
     return fig
 
 
+def _distribution_pages(directory, pdf, probes):
+    pairs, variables = [], []
+    for index, (name, probe) in enumerate(probes.items()):
+        ks = sorted(probe['candidate_ks'].items(), key=lambda item: -item[1])
+        variables.extend(dict(sample=name, feature=k, candidate_ks=v) for k,v in ks)
+        pairs.extend(dict(sample=name, **p) for p in probe.get('pairs', []))
+        top = [p for p in probe.get('pairs', []) if p['delta'] is not None][:8]
+        fig, (left, right) = plt.subplots(1, 2, figsize=(11, 5.5))
+        fig.subplots_adjust(left=.1, right=.97, bottom=.19, top=.75, wspace=.45)
+        fig.suptitle(name, fontsize=17, fontweight='bold', y=.96)
+        fig.text(.5,.845, f"{probe['groups']:,} groups    /    {len(probe['fold_auc'])} folds    /    "
+                 f"Mean held-out domain AUC: {probe['mean_auc']:.3f}", ha='center', fontsize=12)
+        left.barh([k for k,v in ks[:8]], [v for k,v in ks[:8]], color='#166b82')
+        left.set(xlabel='Candidate KS distance', title='Largest marginal differences')
+        if top:
+            right.barh([p['first']+' : '+p['second'] for p in top], [p['delta'] for p in top], color='#c67032')
+            right.set(xlim=(-2,2), xlabel='Pearson correlation: data minus MC', title='Largest pairwise changes')
+            right.axvline(0, color='.35', lw=.8)
+        else:
+            right.text(.5,.5,'No defined pair comparison',ha='center')
+            right.axis('off')
+        for ax in (left,right):
+            ax.invert_yaxis()
+            ax.grid(axis='x', alpha=.2)
+        fig.text(.5,.045,'Correlations and AUC give each group equal total weight. Rankings are descriptive, not significance tests.',ha='center')
+        pdf.savefig(fig, bbox_inches='tight')
+        fig.savefig(directory/f'distribution-{index}.png', dpi=140, bbox_inches='tight')
+        plt.close(fig)
+    _csv(directory/'distribution.csv', variables, ['sample','feature','candidate_ks'])
+    _csv(directory/'pairs.csv', pairs, ['sample','first','second','data','mc','delta'])
+
+
 def write_report(directory, report):
     """Write strict JSON, complete CSV tables, and grouped PDF/PNG summaries."""
     directory = Path(directory)
@@ -178,11 +210,13 @@ def write_report(directory, report):
     groups = {}
     for row, detail in zip(rows, details):
         groups.setdefault(tuple(row[key] for key in ('sample', 'region', 'weight')), []).append((row, detail))
-    if not groups:
+    if not groups and not report.get('distribution'):
         groups[('No evaluation rows', '', '')] = []
     preview = next((key for key, pairs in groups.items() if not any(row['signed'] for row, _ in pairs)),
-                   next(iter(groups)))
+                   next(iter(groups), None))
     with PdfPages(directory / 'report.pdf') as pdf:
+        if report.get('distribution'):
+            _distribution_pages(directory, pdf, report['distribution'])
         if 'shape_probe' in report:
             probe = report['shape_probe']
             means = {(r['selection'],r['category']):r['mean_fold_auc'] for r in probe['development']}

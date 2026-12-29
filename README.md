@@ -2,7 +2,7 @@
 
 ![FLARE: Deep learning for particle physics with ROOT](assets/flare-banner.png)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25718922.svg)](https://doi.org/10.5281/zenodo.25718922)
+**FLARE v1.1.0** | [Release notes](CHANGELOG.md)
 
 **Framework for deep Learning and Analysis with ROOT in high-Energy physics**
 
@@ -13,6 +13,18 @@ FLARE was previously called DeepLPA. See [migration](docs/MIGRATION.md),
 
 **First run:** [Install, train, replay and evaluate on synthetic ROOT files](docs/QUICKSTART.md).
 No experiment software, private files or GPU required.
+
+### Upgrading from v1.0.0
+
+Existing training configurations need no changes. Install in a separate
+environment and check `flare-hep --version` for `1.1.0`.
+
+- [Frozen inference and provenance](docs/MODEL_PROVENANCE.md): add `--step_size 32768`
+  to stream local ROOT files. Keep the new `.provenance.json` beside the output.
+- [Distribution checks](docs/VALIDATION_PLAN.md): from the source directory run
+  `python -m examples.distribution_audit_cpu_demo audit.json audit-plots` with new output paths.
+- [Modeling bias propagation](docs/MODELING_BIAS.md): compare frozen selections,
+  export MC templates, and use paired resampling with your own estimator.
 
 ## Citation
 

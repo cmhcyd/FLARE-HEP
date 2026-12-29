@@ -45,6 +45,14 @@ config = dict(data={'train': ['train.root']}, tree_name='Events', features=['qua
 run(entry, '--config', 'train.json')
 assert (client / 'run/manifest.json').exists()
 run(python, '-m', 'flare_hep.utils.supervised', '--run_dir', 'run', '--files', 'train.root', '--output', 'scored.root')
+run(python, '-m', 'flare_hep.utils.supervised', '--run_dir', 'run', '--files', 'train.root', '--output', 'stream.root', '--step_size', '32')
+run(python, '-c', "from flare_hep.utils.model_provenance import verify_sidecar; "
+    "from flare_hep.utils import modeling_bias, distribution_audit; "
+    "assert verify_sidecar('stream.root',run_dir='run')['status']=='artifact_consistent'")
+with uproot.open(client/'scored.root') as full, uproot.open(client/'stream.root') as streamed:
+    for key in ('event','supervised_selected','supervised_score'):
+        a,b = [f['Events'][key].array(library='np') for f in (full,streamed)]
+        np.testing.assert_allclose(a,b,rtol=0,atol=1e-6 if key=='supervised_score' else 0)
 with uproot.open(client / 'scored.root') as root:
     assert len(root['Events']['supervised_score'].array()) == 160
 
