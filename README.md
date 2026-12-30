@@ -2,6 +2,8 @@
 
 ![FLARE: Deep learning for particle physics with ROOT](assets/flare-banner.png)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25718921.svg)](https://doi.org/10.5281/zenodo.25718921)
+
 **FLARE v1.1.0** | [Release notes](CHANGELOG.md)
 
 **Framework for deep Learning and Analysis with ROOT in high-Energy physics**
@@ -28,12 +30,13 @@ environment and check `flare-hep --version` for `1.1.0`.
 
 ## Citation
 
-Cite the version used in your analysis. For v1.0.0:
+Cite the version used in your analysis. For v1.1.0:
 
 > [Minghang Cai](https://orcid.org/0009-0004-2953-8629) and
 > [Xiongfei Wang](https://orcid.org/0000-0001-8612-8045) (2026).
 > *FLARE: Framework for deep Learning and Analysis with ROOT in high-Energy physics*.
-> Version 1.0.0 [Software]. Zenodo. [https://doi.org/10.5281/zenodo.25718922](https://doi.org/10.5281/zenodo.25718922)
+> Version 1.1.0 [Software]. Zenodo. [https://doi.org/10.5281/zenodo.25782403](https://doi.org/10.5281/zenodo.25782403)
+> (latest-version Concept DOI: [https://doi.org/10.5281/zenodo.25718921](https://doi.org/10.5281/zenodo.25718921)).
 
 Use GitHub's **Cite this repository** button or [CITATION.cff](CITATION.cff)
 for machine-readable metadata. The original BESIII benchmark used DeepLPA v0.8.0.

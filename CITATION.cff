@@ -3,6 +3,16 @@ message: "If you use FLARE in your research, please cite the software version us
 title: "FLARE: Framework for deep Learning and Analysis with ROOT in high-Energy physics"
 type: software
 version: "1.1.0"
+doi: "10.5281/zenodo.25782403"
+date-released: "2026-12-30"
+url: "https://github.com/cmhcyd/FLARE-HEP/releases/tag/v1.1.0"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25718921"
+    description: "Zenodo Concept DOI (resolves to the latest version)"
+  - type: doi
+    value: "10.5281/zenodo.25782403"
+    description: "Zenodo DOI for version 1.1.0"
 repository-code: "https://github.com/cmhcyd/FLARE-HEP"
 authors:
   - family-names: Cai
