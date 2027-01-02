@@ -4,11 +4,11 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25718921.svg)](https://doi.org/10.5281/zenodo.25718921)
 
-**FLARE v1.1.0** | [Release notes](CHANGELOG.md)
+**FLARE v1.2.0** | [Release notes](CHANGELOG.md) | [Paper benchmarks](benchmarks/public/README.md)
 
 **Framework for deep Learning and Analysis with ROOT in high-Energy physics**
 
-Train on ROOT candidates, compare classifiers and cuts at fixed signal retention,
+Train on ROOT candidates, compare classifiers and cuts at fixed signal efficiency,
 and check how selection changes the acceptance across a physics distribution.
 FLARE was previously called DeepLPA. See [migration](docs/MIGRATION.md),
 [version history](CHANGELOG.md) and [citation](#citation).
@@ -16,10 +16,33 @@ FLARE was previously called DeepLPA. See [migration](docs/MIGRATION.md),
 **First run:** [Install, train, replay and evaluate on synthetic ROOT files](docs/QUICKSTART.md).
 No experiment software, private files or GPU required.
 
+### Paper results and tree PLE
+
+The [public benchmark](benchmarks/public/README.md) reproduces Table VI and
+Figure 6 from MAGIC, HIGGS and SUSY metrics without training. The paper's
+representation comparison and public runs used **FLARE v1.0.0** with study
+scripts. No experiment data or trained weights are distributed.
+
+For new Python analyses, install v1.2.0. Fit only on training rows and reuse
+the fitted state on other samples. Use finite, imputed feature matrices.
+
+```python
+from flare_hep.ple import fit_adaptive, transform, LearnableTreePLE
+from flare_hep.utils.numeric import fit_encoding
+
+state = fit_adaptive(x_train, y_train, budget=16 * x_train.shape[1])
+x_encoded = transform(x_eval, state)
+tree = fit_encoding(x_train, mask_train, y_train, dict(mode='tree_ple', bins=8))
+encoder = LearnableTreePLE(tree, plr=True)  # omit plr for tree features alone
+```
+
+See the [synthetic example](benchmarks/public/encoders.py) for the epoch
+schedule. These Python APIs do not change the training CLI defaults.
+
 ### Upgrading from v1.0.0
 
 Existing training configurations need no changes. Install in a separate
-environment and check `flare-hep --version` for `1.1.0`.
+environment and check `flare-hep --version` for `1.2.0`.
 
 - [Frozen inference and provenance](docs/MODEL_PROVENANCE.md): add `--step_size 32768`
   to stream local ROOT files. Keep the new `.provenance.json` beside the output.
@@ -30,12 +53,12 @@ environment and check `flare-hep --version` for `1.1.0`.
 
 ## Citation
 
-Cite the version used in your analysis. For v1.1.0:
+Cite the version used in your analysis. For v1.2.0:
 
 > [Minghang Cai](https://orcid.org/0009-0004-2953-8629) and
-> [Xiongfei Wang](https://orcid.org/0000-0001-8612-8045) (2026).
+> [Xiongfei Wang](https://orcid.org/0000-0001-8612-8045) (2027).
 > *FLARE: Framework for deep Learning and Analysis with ROOT in high-Energy physics*.
-> Version 1.1.0 [Software]. Zenodo. [https://doi.org/10.5281/zenodo.25782403](https://doi.org/10.5281/zenodo.25782403)
+> [Version 1.2.0](https://github.com/cmhcyd/FLARE-HEP/releases/tag/v1.2.0) [Software].
 > (latest-version Concept DOI: [https://doi.org/10.5281/zenodo.25718921](https://doi.org/10.5281/zenodo.25718921)).
 
 Use GitHub's **Cite this repository** button or [CITATION.cff](CITATION.cff)

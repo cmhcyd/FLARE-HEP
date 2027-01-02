@@ -2,3 +2,5 @@ include CITATION.cff CHANGELOG.md HYPERPARAMETER_SEARCH.md requirements-hpo.txt
 include assets/flare-banner.png tests/check_installed.py
 recursive-include docs *.md
 recursive-include examples *.py *.json
+include benchmarks/public/README.md benchmarks/public/reference.csv
+include benchmarks/public/run.py benchmarks/public/summarize.py benchmarks/public/encoders.py

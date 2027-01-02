@@ -19,7 +19,7 @@ from the standardized MLP. The 70% signal target applies to calibration only.
 
 ## Train from the original UCI files
 
-The repository has advanced to 1.1.0. Install the **1.0.0** tag used for the
+In a separate environment, install the **1.0.0** tag used for the
 measurements, not the checkout. Use Python 3.11 with CUDA-enabled PyTorch.
 The original runs used Python 3.10.18 with the file digest shim in `run.py`,
 PyTorch 2.9.1+cu130 and an RTX 5090. Results may vary across platforms.
@@ -53,6 +53,7 @@ plots with results from all 15 runs. The reference metrics remain unchanged.
 
 ## Standalone tree encoders
 
+With **FLARE 1.2.0** installed (not the 1.0.0 training environment),
 `python encoders.py` tests adaptive tree splits and learnable tree boundaries
 with and without the periodic/ReLU block on synthetic inputs. These are
 separate examples, not additional models in the UCI comparison. Fit on

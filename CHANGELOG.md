@@ -1,5 +1,10 @@
 # Release history
 
+## FLARE v1.2.0
+
+- Add `flare_hep.ple` for adaptive tree PLE and learnable tree boundaries with optional periodic/ReLU features. Existing training configurations are unchanged.
+- Include [UCI reproduction scripts and aggregate metrics](benchmarks/public/README.md) in the source distribution. The reported runs used FLARE v1.0.0.
+
 ## FLARE v1.1.0
 
 Includes the changes listed under both candidates below. No runtime changes
