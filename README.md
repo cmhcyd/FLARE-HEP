@@ -58,7 +58,7 @@ Cite the version used in your analysis. For v1.2.0:
 > [Minghang Cai](https://orcid.org/0009-0004-2953-8629) and
 > [Xiongfei Wang](https://orcid.org/0000-0001-8612-8045) (2027).
 > *FLARE: Framework for deep Learning and Analysis with ROOT in high-Energy physics*.
-> [Version 1.2.0](https://github.com/cmhcyd/FLARE-HEP/releases/tag/v1.2.0) [Software].
+> [Version 1.2.0](https://github.com/cmhcyd/FLARE-HEP/releases/tag/v1.2.0) [Software]. Zenodo. [10.5281/zenodo.25895833](https://doi.org/10.5281/zenodo.25895833)
 > (latest-version Concept DOI: [https://doi.org/10.5281/zenodo.25718921](https://doi.org/10.5281/zenodo.25718921)).
 
 Use GitHub's **Cite this repository** button or [CITATION.cff](CITATION.cff)
